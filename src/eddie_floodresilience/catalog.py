@@ -35,6 +35,7 @@ _WPS_PROCESSES = (
     ("Whirinaki 1999 Baseline", "whirinaki1999baseline"),
     ("Whirinaki 1999 Land Cover Change", "whirinaki1999"),
     ("Whirinaki 1999 Land Cover Change - Existing Layer", "whirinaki1999ExistingLayer"),
+    ("Whirinaki 1999 Drainage", "whirinaki1999Drainage"),
     ("Mataura 2020 Baseline", "mataura2020baseline"),
     ("Mataura 2020 Land Cover Change", "mataura2020"),
     ("Mataura 2020 Land Cover Change - Existing Layer", "mataura2020ExistingLayer"),
@@ -244,3 +245,63 @@ def catalog() -> list[dict]:
             "pasture_difference_clipped", "Pasture Scenario"
         ),
     ]
+
+
+"catalog": [
+    {
+        "type": "wps",
+        "name": "Whirinaki 1999 Drainage",
+        "description": "Model a land cover change scenario that will impact the flood scenario",
+        "url": "$BACKEND_URL/wps",
+        "identifier": "whirinaki1999Drainage"
+    },
+    {
+        "type": "group",
+        "name": "Model land cover change flood scenarios",
+        "isOpen": true,
+        "members": [
+            {
+                "type": "wps",
+                "name": "Whirinaki 1999 Baseline",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "whirinaki1999baseline"
+            },
+            {
+                "type": "wps",
+                "name": "Whirinaki 1999 Land Cover Change",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "whirinaki1999"
+            },
+            {
+                "type": "wps",
+                "name": "Whirinaki 1999 Land Cover Change - Existing Layer",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "whirinaki1999ExistingLayer"
+            },
+            {
+                "type": "wps",
+                "name": "Mataura 2020 Baseline",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "mataura2020baseline"
+            },
+            {
+                "type": "wps",
+                "name": "Mataura 2020 Land Cover Change",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "mataura2020"
+            },
+            {
+                "type": "wps",
+                "name": "Mataura 1999 Land Cover Change - Existing Layer",
+                "description": "Model a land cover change scenario that will impact the flood scenario",
+                "url": "$BACKEND_URL/wps",
+                "identifier": "mataura2020ExistingLayer"
+            }
+        ]
+    }
+],
