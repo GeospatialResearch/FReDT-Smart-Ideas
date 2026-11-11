@@ -18,12 +18,14 @@ from sqlalchemy import insert
 from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.setup_environment import get_database
 from eddie.digitaltwin.tables import create_table
+from eddie.digitaltwin.utils import LogLevel
 
 from eddie_floodresilience.config import EnvVariable
 from eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
 from eddie_floodresilience.flood_model.flood_model_parameters_generator import FloodType
 from eddie_floodresilience.flood_model.lisflood.lisflood_simulations_generator import \
     LisFloodModelSimulationsGenerator
+
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import WflowServeDataGenerator
 from eddie_floodresilience.hydrological.wflow_simulations_generator import WflowSimulationsGenerator
 from eddie_floodresilience.package_files import package_path
@@ -562,10 +564,10 @@ SITES: dict[str, dict[str, Any]] = {
 
 # Set up simulation run function
 def run_simulation(
-        river_name: str,
-        flood_type: FloodType = FloodType.FLUVIAL,
-        nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-        engineer_scenario_gdf: gpd.GeoDataFrame | None = None
+    river_name: str,
+    flood_type: FloodType = FloodType.FLUVIAL,
+    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
+    engineer_scenario_gdf: gpd.GeoDataFrame | None = None
 ) -> int:
     """
     Run a hydrological and hydrodynamic simulation for one site in SITES.
