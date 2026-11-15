@@ -25,22 +25,23 @@ import pathlib
 from typing import List, NamedTuple
 
 import geopandas as gpd
-from celery import chain, signals
 from celery.signals import setup_logging as celery_setup_logging_signal
 from celery.worker.consumer import Consumer
 from kombu.exceptions import OperationalError
 from pywps.app.exceptions import ProcessError
 from shapely.geometry import box
 
+from eddie.digitaltwin import cache_new_results, check_cache_results, data_to_db, retrieve_from_instructions, \
+    setup_environment
+from eddie.digitaltwin.caching.find_cached_result import find_cached_result
+from eddie.digitaltwin.caching.store_cached_result import store_cached_result
 # Registers the "StatsNZ", "LINZ" and "MFE" data providers, which the base data in static_boundary_instructions.json is
 # fetched with. EDDIE core does not register them by itself, and importing this module is what does, so it must be
 # imported wherever the data is fetched: here, in the Celery worker that runs the tasks.
 import eddie.digitaltwin.nz_providers  # noqa: F401  # pylint: disable=unused-import
-from eddie.digitaltwin import data_to_db, setup_environment
-from eddie.digitaltwin.caching.find_cached_result import find_cached_result
-from eddie.digitaltwin.caching.store_cached_result import store_cached_result
 from eddie.digitaltwin.utils import setup_logging, LogLevel
-from eddie.tasks import OnFailureStateTask, app  # pylint: disable=cyclic-import
+from eddie.tasks import OnFailureStateTask, add_base_data_to_db, app, wkt_to_gdf  # pylint: disable=cyclic-import
+
 from eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
 from eddie_floodresilience.hydrological_and_hydrodynamic_pipeline import MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
