@@ -114,7 +114,7 @@ class PredefinedScenario(Process, ABC):
                     ),
                     LiteralInput(
                         "channel_ends_depth",
-                        "Channel End Depth (m)",
+                        "Channel Incision Amount (m)",
                         "string",
                         allowed_values=["1", "2", "3"],
                         min_occurs=0
@@ -141,8 +141,12 @@ class PredefinedScenario(Process, ABC):
                                    schema='http://geojson.org/geojson-spec.html#linestring')],
                         workdir='workdir'
                     ),
-                    LiteralInput("channel_ends_depth", "Channel End Depth (m)", "string",
-                                 allowed_values=["1", "2", "3"])
+                    LiteralInput(
+                        "channel_ends_depth",
+                                 "Channel Incision Amount (m)",
+                                 "string",
+                                 allowed_values=["1", "2", "3"]
+                    )
                 ]
         # Create area WPS outputs
         outputs = [
