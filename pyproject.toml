@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-    "setuptools>=61.0.0",
+    "setuptools>=62.3.0",
     "wheel"
 ]
 build-backend = "setuptools.build_meta"
@@ -14,6 +14,8 @@ authors = [{ name = "Luke Parkinson", email = "luke.parkinson@canterbury.ac.nz" 
 license = { file = "LICENSE" }
 keywords = ["EDDIE", "FReDT", "Flood", "Natural Hazards", "Inundation", "Flood Resilience", "Digital Twin", "Geospatial"]
 dependencies = [
+    # EDDIE core. Pinned to the v5 integration branch until the v5.0.0 tag exists, then change the ref to "v5.0.0".
+    "eddie @ git+https://github.com/GeospatialResearch/Digital-Twins.git@v5-integration",
     "aiohttp",
     "botocore",
     "celery",
@@ -44,8 +46,24 @@ dependencies = [
 ]
 requires-python = ">=3.11"
 
-[tool.setuptools]
-packages = ["eddie_floodresilience"]
+[project.entry-points."eddie.plugins"]
+# The value is the plugin's top-level package. The key is the plugin's short name, which EDDIE core uses to
+# namespace WPS process identifiers, e.g. "floodresilience.whirinaki1999", which is also their cache process_id.
+floodresilience = "eddie_floodresilience"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["eddie_floodresilience*"]
+
+[tool.setuptools.package-data]
+"eddie_floodresilience" = [
+    "**/*.csv",
+    "**/*.html",
+    "**/*.json",
+    "**/*.mustache",
+    "**/*.sld",
+    "**/*.yml",
+]
 
 [project.optional-dependencies]
 dev = ["python-dotenv", "pip-tools", "pytest"]
