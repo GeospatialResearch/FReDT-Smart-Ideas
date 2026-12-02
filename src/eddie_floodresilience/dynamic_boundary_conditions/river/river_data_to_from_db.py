@@ -28,7 +28,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.sql import text
 
 from eddie.digitaltwin.tables import check_table_exists
-from src.eddie_floodresilience.dynamic_boundary_conditions.river import river_data_from_niwa, river_network_to_from_db
+from eddie_floodresilience.dynamic_boundary_conditions.river import river_data_from_niwa, river_network_to_from_db
 
 log = logging.getLogger(__name__)
 

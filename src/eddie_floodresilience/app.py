@@ -29,7 +29,7 @@ from eddie.check_celery_alive import check_celery_alive
 from eddie.digitaltwin.utils import setup_logging
 from eddie.discover_plugins import discover_plugins
 from eddie.geoserver import get_terria_catalog
-from src.eddie_floodresilience import blueprint as flood_resilience_blueprint
+from eddie_floodresilience import blueprint as flood_resilience_blueprint
 
 setup_logging()
 

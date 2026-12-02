@@ -27,9 +27,9 @@ from celery import Task
 from pywps import ComplexInput, ComplexOutput, Format, LiteralInput, Process, WPSRequest
 from pywps.response.execute import ExecuteResponse
 
-from src.eddie_floodresilience import tasks
-from src.eddie_floodresilience.config import EnvVariable as EnvVar
-from src.eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
+from eddie_floodresilience import tasks
+from eddie_floodresilience.config import EnvVariable as EnvVar
+from eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
 
 
 class InputType(StrEnum):

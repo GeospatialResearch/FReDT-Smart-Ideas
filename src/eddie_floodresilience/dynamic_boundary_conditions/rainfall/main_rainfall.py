@@ -26,12 +26,12 @@ import geopandas as gpd
 
 from eddie.digitaltwin import setup_environment
 from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
-from src.eddie_floodresilience import config
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall import (hirds_rainfall_data_from_db,
-                                                                            hirds_rainfall_data_to_db, hyetograph,
-                                                                            rainfall_model_input, rainfall_sites,
-                                                                            thiessen_polygons)
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod, RainInputType
+from eddie_floodresilience import config
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall import (hirds_rainfall_data_from_db,
+                                                                        hirds_rainfall_data_to_db, hyetograph,
+                                                                        rainfall_model_input, rainfall_sites,
+                                                                        thiessen_polygons)
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod, RainInputType
 
 
 def main(

@@ -27,7 +27,7 @@ import pandas as pd
 import requests
 from shapely.geometry import Point, Polygon
 
-from src.eddie_floodresilience import config
+from eddie_floodresilience import config
 
 log = logging.getLogger(__name__)
 

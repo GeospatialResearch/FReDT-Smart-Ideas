@@ -28,8 +28,8 @@ from celery.signals import setup_logging as celery_setup_logging_signal
 from eddie.digitaltwin import cache_new_results, check_cache_results
 from eddie.digitaltwin.utils import setup_logging, LogLevel
 from eddie.tasks import OnFailureStateTask, app  # pylint: disable=cyclic-import
-from src.eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
-from src.eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
+from eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
+from eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
 
 
 class DepthTimePlot(NamedTuple):

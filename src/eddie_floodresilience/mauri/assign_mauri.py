@@ -29,7 +29,7 @@ from sqlalchemy import Connection
 from eddie import geoserver as gs
 from eddie.digitaltwin.tables import check_table_exists
 from eddie.digitaltwin.setup_environment import get_database
-from src.eddie_floodresilience.raster import polygonize_raster
+from eddie_floodresilience.raster import polygonize_raster
 
 log = logging.getLogger(__name__)
 

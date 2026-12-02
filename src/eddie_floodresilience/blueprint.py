@@ -6,7 +6,7 @@ from http.client import OK
 from flask import Blueprint, Response, make_response
 
 from eddie.check_celery_alive import check_celery_alive
-from src.eddie_floodresilience import hydrological_and_hydrodynamic_service as hh_service, tasks
+from eddie_floodresilience import hydrological_and_hydrodynamic_service as hh_service, tasks
 
 os.environ.pop("Path", None)
 # See issue https://github.com/GeospatialResearch/eddie_floodresilience/issues/1 for reason behind disabled QA

@@ -39,11 +39,11 @@ import xarray as xr
 from eddie.digitaltwin import setup_environment
 from eddie.digitaltwin.tables import check_table_exists, create_table
 from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
-from src.eddie_floodresilience import config
-from src.eddie_floodresilience.flood_model.flooded_buildings import find_flooded_buildings, \
+from eddie_floodresilience import config
+from eddie_floodresilience.flood_model.flooded_buildings import find_flooded_buildings, \
     store_flooded_buildings_in_database
-from src.eddie_floodresilience.flood_model.serve_model import add_model_output_to_geoserver
-from src.eddie_floodresilience.tables import FloodModelOutput
+from eddie_floodresilience.flood_model.serve_model import add_model_output_to_geoserver
+from eddie_floodresilience.tables import FloodModelOutput
 
 log = logging.getLogger(__name__)
 

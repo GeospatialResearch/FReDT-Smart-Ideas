@@ -30,11 +30,11 @@ from sqlalchemy import text
 
 from eddie.digitaltwin import setup_environment, tables
 from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
-from src.eddie_floodresilience import config
-from src.eddie_floodresilience.dynamic_boundary_conditions.tide import (sea_level_rise_data, tide_data_from_niwa,
-                                                                        tide_query_location, tide_slr_combine,
-                                                                        tide_slr_model_input)
-from src.eddie_floodresilience.dynamic_boundary_conditions.tide.tide_enum import ApproachType
+from eddie_floodresilience import config
+from eddie_floodresilience.dynamic_boundary_conditions.tide import (sea_level_rise_data, tide_data_from_niwa,
+                                                                    tide_query_location, tide_slr_combine,
+                                                                    tide_slr_model_input)
+from eddie_floodresilience.dynamic_boundary_conditions.tide.tide_enum import ApproachType
 
 log = logging.getLogger(__name__)
 

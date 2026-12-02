@@ -31,7 +31,7 @@ import xarray as xr
 from sqlalchemy.engine import Connection
 
 from eddie import geoserver
-from src.eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.config import EnvVariable
 
 log = logging.getLogger(__name__)
 _xml_header = {"Content-type": "text/xml"}

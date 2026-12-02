@@ -27,10 +27,10 @@ import pandas as pd
 
 from eddie import geoserver as gs
 from eddie.digitaltwin import setup_environment
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.hydrological.wflow_data_catalog_generator import find_landcover_file
-from src.eddie_floodresilience.mauri import serve_landcover_with_mauri
-from src.eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.hydrological.wflow_data_catalog_generator import find_landcover_file
+from eddie_floodresilience.mauri import serve_landcover_with_mauri
+from eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
 
 log = logging.getLogger(__name__)
 

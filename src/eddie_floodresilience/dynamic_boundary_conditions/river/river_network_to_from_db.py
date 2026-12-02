@@ -36,8 +36,8 @@ from sqlalchemy import insert, text
 from sqlalchemy.engine import Connection
 
 from eddie.digitaltwin.tables import check_table_exists, create_table
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.tables import RiverNetwork, RiverNetworkExclusions
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.tables import RiverNetwork, RiverNetworkExclusions
 
 log = logging.getLogger(__name__)
 
