@@ -26,7 +26,7 @@ from typing import Optional, Union
 import geopandas as gpd
 
 from eddie.digitaltwin import setup_environment
-from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
+from eddie.digitaltwin.utils import LogLevel, get_area_of_interest, setup_logging
 from eddie_floodresilience import config
 from eddie_floodresilience.dynamic_boundary_conditions.river import (align_rec_osm, hydrograph,
                                                                      river_data_to_from_db, river_inflows,
@@ -80,7 +80,7 @@ def main(
     engine = setup_environment.get_database()
     with engine.connect() as conn:
         # Get catchment area
-        catchment_area = get_catchment_area(selected_polygon_gdf, to_crs=2193)
+        catchment_area = get_area_of_interest(selected_polygon_gdf, to_crs=2193)
         # BG-Flood Model Directory
         bg_flood_dir = config.EnvVariable.FLOOD_MODEL_DIR
         # Remove any existing river model inputs in the BG-Flood directory

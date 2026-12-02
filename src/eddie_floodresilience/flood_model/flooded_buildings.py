@@ -46,7 +46,7 @@ def store_flooded_buildings_in_database(conn: Connection, buildings: pd.DataFram
     # Append the dataframe to the database
     buildings.to_sql("building_flood_status", conn, if_exists="append", index=True)
     # Create geoserver endpoints for database views if they do not already exist
-    create_building_database_views_if_not_exists(conn)
+    create_building_database_views_if_not_exists()
 
 
 def find_flooded_buildings(conn: Connection,

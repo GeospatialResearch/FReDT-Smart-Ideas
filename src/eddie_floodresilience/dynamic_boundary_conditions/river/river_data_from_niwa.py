@@ -31,7 +31,7 @@ from shapely.geometry import LineString
 from sqlalchemy.engine import Connection
 from tqdm.asyncio import tqdm_asyncio
 
-from eddie.digitaltwin.utils import get_nz_boundary
+from eddie.digitaltwin.nz_providers import get_nz_boundary
 
 log = logging.getLogger(__name__)
 

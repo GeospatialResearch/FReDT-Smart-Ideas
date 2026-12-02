@@ -51,6 +51,11 @@ jobs:
         run: |
           pip install lib/eddie
 
+      - name: Install this plugin
+        run: |
+          # --no-deps: dependencies come from environment.yml, and the eddie core was installed from lib/eddie above.
+          pip install --no-deps -e .
+
       - name: Run lint with pylint
         run: |
           pylint src
@@ -85,6 +90,11 @@ jobs:
       - name: Install Eddie library
         run: |
           pip install lib/eddie
+
+      - name: Install this plugin
+        run: |
+          # --no-deps: dependencies come from environment.yml, and the eddie core was installed from lib/eddie above.
+          pip install --no-deps -e .
 
       - name: Create .env file with API keys
         env:

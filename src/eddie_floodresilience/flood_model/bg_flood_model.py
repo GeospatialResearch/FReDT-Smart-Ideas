@@ -38,7 +38,7 @@ import xarray as xr
 
 from eddie.digitaltwin import setup_environment
 from eddie.digitaltwin.tables import check_table_exists, create_table
-from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
+from eddie.digitaltwin.utils import LogLevel, get_area_of_interest, setup_logging
 from eddie_floodresilience import config
 from eddie_floodresilience.flood_model.flooded_buildings import find_flooded_buildings, \
     store_flooded_buildings_in_database
@@ -550,7 +550,7 @@ def main(
     engine = setup_environment.get_database()
     with engine.connect() as conn:
         # Get catchment area
-        catchment_area = get_catchment_area(selected_polygon_gdf, to_crs=2193)
+        catchment_area = get_area_of_interest(selected_polygon_gdf, to_crs=2193)
         # Get a new file path for saving the BG Flood model output with the current timestamp included in the filename
         model_output_path = get_new_model_output_path()
 

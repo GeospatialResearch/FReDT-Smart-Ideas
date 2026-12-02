@@ -18,7 +18,6 @@ from sqlalchemy import insert
 from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.setup_environment import get_database
 from eddie.digitaltwin.tables import create_table
-from eddie.digitaltwin.utils import LogLevel
 
 from eddie_floodresilience.config import EnvVariable
 from eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
@@ -474,8 +473,7 @@ class HydrologicalAndHydrodynamicPipeline:
         bbox_gdf = gpd.GeoDataFrame(geometry=[box(*self.flood_aoi_boundary)], crs="EPSG:2193")
         retrieve_from_instructions.main(
             bbox_gdf,
-            Path("src/eddie_floodresilience/static_boundary_instructions.json"),
-            log_level=LogLevel.INFO
+            Path("src/eddie_floodresilience/static_boundary_instructions.json")
         )
 
         # Set scenario

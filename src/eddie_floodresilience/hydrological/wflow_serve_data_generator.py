@@ -154,7 +154,7 @@ class WflowServeDataGenerator:
             # Create the 'wflow_catchment_boundary' table if it doesn't exist
             table_name = "wflow_catchment_boundary"
             catchment_poly.to_postgis(table_name, conn, if_exists="append", index=False)
-            gs.create_datastore_layer(conn, workspace_name, data_store, table_name)
+            gs.create_datastore_layer(workspace_name, data_store, table_name)
 
 
 def get_hydrograph_csv(flood_model_id: int, injection_point_feature_id: str) -> str:

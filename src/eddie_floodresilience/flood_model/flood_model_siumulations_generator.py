@@ -301,7 +301,7 @@ class BaseFloodModelSimulationsGenerator(ABC):
             table_name = "injection_points"
             narrow_df.to_postgis(table_name, conn, if_exists="append", index=False)
             # Serve the data
-            geoserver.create_datastore_layer(conn, workspace_name, store_name, table_name)
+            geoserver.create_datastore_layer(workspace_name, store_name, table_name)
 
 
 def find_baseline_flood_model(conn: Connection, area_of_interest: gpd.GeoDataFrame) -> tuple[int, Path]:
