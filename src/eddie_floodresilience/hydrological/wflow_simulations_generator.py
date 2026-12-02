@@ -358,7 +358,7 @@ class WflowSimulationsGenerator:
 
             # At the moment, this is only for forest and wetland
             # In the future, this should be created as a column in land cover mapping and can be changed
-            if (self.polygons["landcover"] == 45).any():
+            if (self.polygons["landcover_name"] == "Herbaceous Freshwater Vegetation").any():
                 # This is for wetland
                 kvfrac = kvfrac + 0.007
                 self.conductance_modification_command(infilt_multiplier=4, exfilt_multiplier=1 / 2)
