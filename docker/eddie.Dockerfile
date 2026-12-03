@@ -32,6 +32,12 @@ SHELL ["conda", "run", "-n", "fredt", "/bin/bash", "-c"]
 COPY lib/ lib
 RUN pip install lib/eddie
 
+# Install this plugin, so that EDDIE core can find it through its "eddie.plugins" entry point.
+# --no-deps: dependencies come from environment.yml, and the core was installed from lib/eddie above.
+COPY pyproject.toml README.md LICENSE ./
+COPY src src/
+RUN pip install --no-deps .
+
 RUN <<EOF
     # Export conda environment
     echo "Check GeoFabrics is installed to test environment"

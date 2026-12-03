@@ -29,7 +29,7 @@ from sqlalchemy import Connection
 from eddie import geoserver as gs
 from eddie.digitaltwin.tables import check_table_exists
 from eddie.digitaltwin.setup_environment import get_database
-from src.eddie_floodresilience.raster import polygonize_raster
+from eddie_floodresilience.raster import polygonize_raster
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def serve_landcover_with_mauri(
         add_mauri_mapping_to_db(conn)
         add_polygonized_landcover_to_db(conn, landcover_polygons, flood_model_output_id)
         # Serve the landcover, joined with Mauri mappings
-        add_landcover_mauri_geoserver_view(conn, workspace_name)
+        add_landcover_mauri_geoserver_view(workspace_name)
 
 
 def add_mauri_mapping_to_db(conn: Connection, force_overwrite: bool = False) -> None:
@@ -96,15 +96,13 @@ def add_mauri_mapping_to_db(conn: Connection, force_overwrite: bool = False) -> 
     mauri_mapping_df.to_sql(mauri_mapping_table_name, conn, if_exists="replace")
 
 
-def add_landcover_mauri_geoserver_view(conn: Connection, workspace_name: str) -> None:
+def add_landcover_mauri_geoserver_view(workspace_name: str) -> None:
     """
     Add a geoserver layer "lcdb_mauri_view" which joins the landcover and mauri tables for visualisation and analysis.
     If the layer is already present, then does nothing.
 
     Parameters
     ----------
-    conn: Connection
-        The connection to the database.
     workspace_name: str
         The name of the GeoServer workspace to add the layer to.
     """
@@ -126,10 +124,11 @@ def add_landcover_mauri_geoserver_view(conn: Connection, workspace_name: str) ->
         # @formatter:on
     )
 
-    landcover_mauri_xml_query = gs.database_layers.generate_metadata_elem(gs_layer_name, landcover_sql_query)
-    gs.create_datastore_layer(
-        conn, workspace_name, data_store, gs_layer_name, landcover_mauri_xml_query
+    # The SQL view geometry is in NZTM (EPSG:2193), the value that was previously hard-coded in the core template.
+    landcover_mauri_xml_query = gs.database_layers.generate_metadata_elem(
+        gs_layer_name, landcover_sql_query, srid=2193
     )
+    gs.create_datastore_layer(workspace_name, data_store, gs_layer_name, metadata_elem=landcover_mauri_xml_query)
 
 
 def add_polygonized_landcover_to_db(

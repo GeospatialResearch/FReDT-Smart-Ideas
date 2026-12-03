@@ -33,11 +33,11 @@ from eddie import geoserver
 from eddie.digitaltwin import setup_environment
 from eddie.digitaltwin.tables import create_table
 
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.flood_model.bg_flood_model import store_model_output_metadata_to_db
-from src.eddie_floodresilience.flood_model.flooded_buildings import (
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.flood_model.bg_flood_model import store_model_output_metadata_to_db
+from eddie_floodresilience.flood_model.flooded_buildings import (
     find_flooded_buildings, store_flooded_buildings_in_database)
-from src.eddie_floodresilience.tables import FloodModelOutputDifference
+from eddie_floodresilience.tables import FloodModelOutputDifference
 from . import serve_model
 from .flood_model_inputs_generator import InjectionPointsFloodModelGenerator, TerrainGenerator
 from .flood_model_parameters_generator import FloodType
@@ -301,7 +301,7 @@ class BaseFloodModelSimulationsGenerator(ABC):
             table_name = "injection_points"
             narrow_df.to_postgis(table_name, conn, if_exists="append", index=False)
             # Serve the data
-            geoserver.create_datastore_layer(conn, workspace_name, store_name, table_name)
+            geoserver.create_datastore_layer(workspace_name, store_name, table_name)
 
 
 def find_baseline_flood_model(conn: Connection, area_of_interest: gpd.GeoDataFrame) -> tuple[int, Path]:

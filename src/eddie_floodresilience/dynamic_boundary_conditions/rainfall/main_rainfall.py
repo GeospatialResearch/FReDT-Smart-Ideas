@@ -25,13 +25,13 @@ from typing import Optional, Union
 import geopandas as gpd
 
 from eddie.digitaltwin import setup_environment
-from eddie.digitaltwin.utils import LogLevel, get_catchment_area, setup_logging
-from src.eddie_floodresilience import config
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall import (hirds_rainfall_data_from_db,
-                                                                            hirds_rainfall_data_to_db, hyetograph,
-                                                                            rainfall_model_input, rainfall_sites,
-                                                                            thiessen_polygons)
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod, RainInputType
+from eddie.digitaltwin.utils import LogLevel, get_area_of_interest, setup_logging
+from eddie_floodresilience import config
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall import (hirds_rainfall_data_from_db,
+                                                                        hirds_rainfall_data_to_db, hyetograph,
+                                                                        rainfall_model_input, rainfall_sites,
+                                                                        thiessen_polygons)
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod, RainInputType
 
 
 def main(
@@ -86,7 +86,7 @@ def main(
     engine = setup_environment.get_database()
     with engine.connect() as conn:
         # Get catchment area
-        catchment_area = get_catchment_area(selected_polygon_gdf, to_crs=4326)
+        catchment_area = get_area_of_interest(selected_polygon_gdf, to_crs=4326)
 
         # BG-Flood Model Directory
         bg_flood_dir = config.EnvVariable.FLOOD_MODEL_DIR

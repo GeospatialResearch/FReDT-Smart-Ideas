@@ -24,8 +24,8 @@ import pandas as pd
 import rioxarray as rxr
 import xarray as xr
 
-from src.eddie_floodresilience.solutions.engineer.drainage import GenerateFullDrainage
-from src.eddie_floodresilience.solutions.engineer.stopbank import GenerateFullStopbank
+from eddie_floodresilience.solutions.engineer.drainage import GenerateFullDrainage
+from eddie_floodresilience.solutions.engineer.stopbank import GenerateFullStopbank
 
 log = logging.getLogger(__name__)
 
