@@ -5,57 +5,7 @@
     "east": 169.405,
     "north": -46.035
   },
-  "catalog": [
-    {
-      "type": "group",
-      "name": "Model land cover change flood scenarios",
-      "isOpen": true,
-      "members": [
-        {
-          "type": "wps",
-          "name": "Whirinaki 1999 Baseline",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "whirinaki1999baseline"
-        },
-        {
-          "type": "wps",
-          "name": "Whirinaki 1999 Land Cover Change",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "whirinaki1999"
-        },
-        {
-          "type": "wps",
-          "name": "Whirinaki 1999 Land Cover Change - Existing Layer",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "whirinaki1999ExistingLayer"
-        },
-        {
-          "type": "wps",
-          "name": "Mataura 2020 Baseline",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "mataura2020baseline"
-        },
-        {
-          "type": "wps",
-          "name": "Mataura 2020 Land Cover Change",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "mataura2020"
-        },
-        {
-          "type": "wps",
-          "name": "Mataura 1999 Land Cover Change - Existing Layer",
-          "description": "Model a land cover change scenario that will impact the flood scenario",
-          "url": "$BACKEND_URL/wps",
-          "identifier": "mataura2020ExistingLayer"
-        }
-      ]
-    }
-  ],
+  "catalog": [],
   "baseMaps": {
     "items": [
       {
