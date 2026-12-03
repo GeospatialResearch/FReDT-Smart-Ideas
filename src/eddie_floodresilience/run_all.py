@@ -18,7 +18,7 @@
 """This script runs each module in the Digital Twin using a Sample Polygon."""
 import pathlib
 
-from eddie.digitaltwin import cache_new_results, retrieve_from_instructions
+from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.utils import LogLevel
 from eddie.run_all import create_sample_polygon, main
 from eddie_floodresilience.dynamic_boundary_conditions.river import main_river
@@ -28,7 +28,6 @@ from eddie_floodresilience.flood_model import bg_flood_model, process_hydro_dem
 
 DEFAULT_MODULES_TO_PARAMETERS = {
     retrieve_from_instructions: {
-        "log_level": LogLevel.INFO,
         "instruction_json_path": pathlib.Path("src/eddie_floodresilience/static_boundary_instructions.json").as_posix()
     },
     process_hydro_dem: {
@@ -61,9 +60,6 @@ DEFAULT_MODULES_TO_PARAMETERS = {
         "gpu_device": 0,
         "small_nc": 0,
         "log_level": LogLevel.INFO
-    },
-    cache_new_results: {
-        "log_level": LogLevel.INFO,
     }
 }
 

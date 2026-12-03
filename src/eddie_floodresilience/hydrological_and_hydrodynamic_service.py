@@ -56,6 +56,12 @@ class PredefinedScenario(Process, ABC):
 
     _LAND_COVER_COLOR_MAPPINGS = LandCoverColorMapping(LandcoverClassDataset.LCDB)
 
+    # A cached scenario is only reused when the process, its parameters and its area match exactly: these processes
+    # model fixed catchments, so a result for one area is not assumed to be valid for another.
+    # Reusing a cached result for a larger area to answer a contained one is a scientific claim, so it can be enabled
+    # later by setting this to True, see "Opting into spatial containment caching" in the "Writing a plugin" wiki page.
+    supports_spatial_containment = False
+
     def __init__(self, title: str, identifier: str, task: Callable, input_type: InputType) -> None:
         """
         Define inputs and outputs of the WPS process, and assign process handler.
@@ -195,19 +201,19 @@ def handler_for_task(task: Task, color_mapping: LandCoverColorMapping, input_typ
                 # Remove the unique id property, it is not needed and interferes with caching.
                 location_geojson.pop("id", None)
 
-        # Check if scenario is already cached
-        cache_dict = {
-            "task": task.name,
-            "location_geojson": location_geojson,
-        }
-        check_cache_task = tasks.check_cache.delay(cache_dict)
+        # Check if scenario is already cached.
+        # EDDIE core renames each process to "<plugin>.<identifier>" before it builds the WPS service, and clients must
+        # use that name to run the process, so the request identifier is the namespaced process_id used by the cache.
+        process_id = request.identifier
+        cache_parameters = {"location_geojson": location_geojson}
+        check_cache_task = tasks.check_cache.delay(process_id, cache_parameters)
         scenario_id = check_cache_task.get()
 
         # Run the task callback if its needed
         if scenario_id is None:
             modelling_task = task.delay(location_geojson)
             scenario_id = modelling_task.get()
-            tasks.cache_results.delay(scenario_id, cache_dict)
+            tasks.cache_results.delay(scenario_id, process_id, cache_parameters)
 
         is_baseline = input_type == InputType.BASELINE
         scenario_name = "Baseline" if is_baseline else str(scenario_id)
