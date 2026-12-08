@@ -20,6 +20,7 @@
 import json
 from abc import ABC
 from enum import StrEnum
+from pathlib import Path
 from typing import Callable
 from urllib.parse import urlencode
 
@@ -29,6 +30,7 @@ from pywps.response.execute import ExecuteResponse
 
 from eddie_floodresilience import tasks
 from eddie_floodresilience.config import EnvVariable as EnvVar
+from eddie_floodresilience.package_files import package_path
 from eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
 
 
@@ -466,10 +468,9 @@ def _wms_depth_catalog(
     """
     gs_service_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{workspace_name}/ows"
     fully_qualified_layer = f"{workspace_name}:{layer_name}"
-    # Open and read HTML/mustache template file for infobox
-    with open("./src/eddie_floodresilience/flood_model/templates/flood_depth_infobox.mustache",
-              encoding="utf-8") as file:
-        flood_depth_infobox_template = file.read()
+    # Read the HTML/mustache template file for infobox
+    flood_depth_infobox_path = package_path(Path("flood_model/templates/flood_depth_infobox.mustache"))
+    flood_depth_infobox_template = flood_depth_infobox_path.read_text(encoding="utf-8")
     # Parameters for the Geoserver GetLegendGraphic request
     legend_url_params = {
         "service": "WMS",
@@ -667,10 +668,9 @@ def hydrograph_injection_point_catalog(scenario_id: int, scenario_name: str) -> 
     gs_flood_inputs_workspace = f"{EnvVar.POSTGRES_DB}-flood-model-inputs"
     gs_flood_inputs_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_flood_inputs_workspace}/ows"
 
-    # Open and read HTML template for plot in infobox for TerriaJS
-    with open("./src/eddie_floodresilience/flood_model/templates/plot_infobox_template.html",
-              encoding="utf-8") as file:
-        plot_infobox_template = file.read()
+    # Read the HTML template for plot in infobox for TerriaJS
+    plot_infobox_path = package_path(Path("flood_model/templates/plot_infobox_template.html"))
+    plot_infobox_template = plot_infobox_path.read_text(encoding="utf-8")
 
     # Fill in plot template vars. Some parts are double escaped so they can be used as moustache templates in TerriaJS.
     plot_title = f"Hydrograph — Injection Point {{{{FID}}}} ({scenario_name})"

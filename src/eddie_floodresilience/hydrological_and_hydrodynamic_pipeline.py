@@ -26,6 +26,7 @@ from eddie_floodresilience.flood_model.lisflood.lisflood_simulations_generator i
     LisFloodModelSimulationsGenerator
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import WflowServeDataGenerator
 from eddie_floodresilience.hydrological.wflow_simulations_generator import WflowSimulationsGenerator
+from eddie_floodresilience.package_files import package_path
 from eddie_floodresilience.preprocessing.terrain_data_for_wflow_generator import TerrainDataWflowGenerator
 from eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
 from eddie_floodresilience.solutions.nature.nature_based_solution import NatureBasedSolution
@@ -471,10 +472,7 @@ class HydrologicalAndHydrodynamicPipeline:
 
         # Download external spatial data into database
         bbox_gdf = gpd.GeoDataFrame(geometry=[box(*self.flood_aoi_boundary)], crs="EPSG:2193")
-        retrieve_from_instructions.main(
-            bbox_gdf,
-            Path("src/eddie_floodresilience/static_boundary_instructions.json")
-        )
+        retrieve_from_instructions.main(bbox_gdf, package_path(Path("static_boundary_instructions.json")))
 
         # Set scenario
         scenario_and_id_folder = self.scenario_folder_generator()

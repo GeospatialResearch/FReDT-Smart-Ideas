@@ -31,6 +31,7 @@ import xarray as xr
 
 from eddie import geoserver
 from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.package_files import package_path
 
 log = logging.getLogger(__name__)
 _xml_header = {"Content-type": "text/xml"}
@@ -117,7 +118,7 @@ def create_building_layers(workspace_name: str, data_store_name: str) -> None:
 
 def create_viridis_style_if_not_exists() -> None:
     """Create a GeoServer style for flood rasters using the viridis color scale."""
-    viridis_sld_path = pathlib.Path("src/eddie_floodresilience/flood_model/templates/viridis_raster.sld")
+    viridis_sld_path = package_path(pathlib.Path("flood_model/templates/viridis_raster.sld"))
     geoserver.add_style(viridis_sld_path, replace=True)
 
 
