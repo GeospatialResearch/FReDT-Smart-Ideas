@@ -21,7 +21,7 @@ EDDIE core calls `catalog()` on every request to `/terria-catalog.json` and serv
 The home camera and basemaps are not here, they belong to the deployment's `terriajs/catalog.json`.
 """
 
-from eddie_floodresilience.config import EnvVariable as EnvVar
+from eddie_floodresilience.config import backend_public_url, geoserver_public_url
 from eddie_floodresilience.hydrological_and_hydrodynamic_service import building_flood_status_catalog
 
 # The name that EDDIE core namespaces this plugin's WPS process identifiers with, which is the name of this plugin's
@@ -59,7 +59,7 @@ def _static_files_url(service: str) -> str:
     str
         The URL of the service.
     """
-    return f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/static_files/{service}"
+    return f"{geoserver_public_url()}/geoserver/static_files/{service}"
 
 
 def _wps_scenarios_group() -> dict:
@@ -80,7 +80,7 @@ def _wps_scenarios_group() -> dict:
                 "type": "wps",
                 "name": name,
                 "description": _WPS_DESCRIPTION,
-                "url": f"{EnvVar.BACKEND_URL}/wps",
+                "url": f"{backend_public_url()}/wps",
                 "identifier": f"{PLUGIN_NAME}.{identifier}",
             }
             for name, identifier in _WPS_PROCESSES

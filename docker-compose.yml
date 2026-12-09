@@ -133,6 +133,9 @@ services:
       - LINZ_BASEMAPS_API_KEY=$LINZ_BASEMAPS_API_KEY
       - BACKEND_HOST=$BACKEND_HOST
       - BACKEND_PORT=$BACKEND_PORT
+      # Optional public origin behind an ingress, e.g. https://twin.example.org, read from the shell or .env.
+      # Empty when unset, which uses BACKEND_HOST:BACKEND_PORT. The ":-" stops compose warning that it is unset.
+      - EDDIE_PUBLIC_URL=${EDDIE_PUBLIC_URL:-}
     healthcheck:
       test: curl --fail -s http://localhost:3001/ || exit 1
       timeout: 5s

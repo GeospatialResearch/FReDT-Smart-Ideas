@@ -47,13 +47,47 @@ class EnvVariable(EnvVarBase):  # pylint: disable=too-few-public-methods
 
     IS_GEOSERVER_ACTIVE = EnvVarBase._get_bool_env_variable("IS_GEOSERVER_ACTIVE", True)
 
-    BACKEND_URL = EnvVarBase._get_env_variable(
-        "BACKEND_URL",
-        default=f'{EnvVarBase._get_env_variable("BACKEND_HOST")}:{EnvVarBase._get_env_variable("BACKEND_PORT")}',
-    )
+    # Where browsers reach the backend when there is no ingress. In a cloud environment there is no port, because it
+    # comes from using https.
+    BACKEND_HOST = EnvVarBase._get_env_variable("BACKEND_HOST")
+    BACKEND_PORT = EnvVarBase._get_env_variable("BACKEND_PORT", allow_empty=True)
 
     # NewZealidar config that we must ensure have values.
     _LIDAR_DIR = EnvVarBase._get_env_variable("LIDAR_DIR")
     _DEM_DIR = EnvVarBase._get_env_variable("DEM_DIR")
     _LAND_FILE = EnvVarBase._get_env_variable("LAND_FILE", allow_empty=True)
     _INSTRUCTIONS_FILE = EnvVarBase._get_env_variable("INSTRUCTIONS_FILE")
+
+
+def geoserver_public_url() -> str:
+    """
+    Get the address that browsers use to reach GeoServer, for the links in the catalogue and in WPS responses.
+    Behind an ingress that is the twin's one public origin, and otherwise GeoServer's own host and port.
+    This is not the address the backend and workers use to call GeoServer, which is GEOSERVER_INTERNAL_HOST.
+
+    Returns
+    -------
+    str
+        The public address of GeoServer without a trailing slash. Add "/geoserver" to it to reach GeoServer.
+    """
+    if EnvVariable.EDDIE_PUBLIC_URL:
+        return EnvVariable.EDDIE_PUBLIC_URL
+    return f"{EnvVariable.GEOSERVER_HOST}:{EnvVariable.GEOSERVER_PORT}"
+
+
+def backend_public_url() -> str:
+    """
+    Get the address that browsers use to reach the backend, for the links in the catalogue and in WPS responses.
+    Behind an ingress the backend is served under "/api" of the twin's one public origin. Otherwise it is the
+    backend's own host and, if there is one, port. This follows the backend entrypoint of EDDIE core.
+
+    Returns
+    -------
+    str
+        The public address of the backend without a trailing slash.
+    """
+    if EnvVariable.EDDIE_PUBLIC_URL:
+        return f"{EnvVariable.EDDIE_PUBLIC_URL}/api"
+    if EnvVariable.BACKEND_PORT:
+        return f"{EnvVariable.BACKEND_HOST}:{EnvVariable.BACKEND_PORT}"
+    return EnvVariable.BACKEND_HOST

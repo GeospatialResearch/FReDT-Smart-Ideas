@@ -29,7 +29,7 @@ from pywps import ComplexInput, ComplexOutput, Format, LiteralInput, Process, WP
 from pywps.response.execute import ExecuteResponse
 
 from eddie_floodresilience import tasks
-from eddie_floodresilience.config import EnvVariable as EnvVar
+from eddie_floodresilience.config import EnvVariable as EnvVar, backend_public_url, geoserver_public_url
 from eddie_floodresilience.package_files import package_path
 from eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
 
@@ -335,7 +335,7 @@ def building_flood_status_catalog(scenario_id: int, scenario_name: str) -> dict:
     """
     dataset_name = f"Building Flood Status - {scenario_name}"
     gs_building_workspace = f"{EnvVar.POSTGRES_DB}-buildings"
-    gs_building_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_building_workspace}/ows"
+    gs_building_url = f"{geoserver_public_url()}/geoserver/{gs_building_workspace}/ows"
 
     flooded_color = "darkred"
     non_flooded_color = "darkgreen"
@@ -466,7 +466,7 @@ def _wms_depth_catalog(
     dict
         The TerriaJS catalog item JSON for the WMS Rster layer.
     """
-    gs_service_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{workspace_name}/ows"
+    gs_service_url = f"{geoserver_public_url()}/geoserver/{workspace_name}/ows"
     fully_qualified_layer = f"{workspace_name}:{layer_name}"
     # Read the HTML/mustache template file for infobox
     flood_depth_infobox_path = package_path(Path("flood_model/templates/flood_depth_infobox.mustache"))
@@ -526,7 +526,7 @@ def catchment_boundary_catalog(scenario_id: int, scenario_name: str) -> dict:
     """
     dataset_name = f"Catchment Boundary - {scenario_name}"
     gs_building_workspace = f"{EnvVar.POSTGRES_DB}-intermediate-wflow"
-    gs_building_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_building_workspace}/ows"
+    gs_building_url = f"{geoserver_public_url()}/geoserver/{gs_building_workspace}/ows"
 
     return {
         "type": "wfs",
@@ -572,7 +572,7 @@ def landcover_catalog(scenario_id: int, scenario_name: str, color_mapping: LandC
         The TerriaJS catalog item JSON for the landcover layer.
     """
     gs_intermediate_workspace = f"{EnvVar.POSTGRES_DB}-intermediate-wflow"
-    gs_landcover_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_intermediate_workspace}/ows"
+    gs_landcover_url = f"{geoserver_public_url()}/geoserver/{gs_intermediate_workspace}/ows"
     layer_name = f"{gs_intermediate_workspace}:lcdb_mauri_view"
 
     landcover_color_styles = [
@@ -666,7 +666,7 @@ def hydrograph_injection_point_catalog(scenario_id: int, scenario_name: str) -> 
         The TerriaJS catalog item JSON for the building flood status layer.
     """
     gs_flood_inputs_workspace = f"{EnvVar.POSTGRES_DB}-flood-model-inputs"
-    gs_flood_inputs_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_flood_inputs_workspace}/ows"
+    gs_flood_inputs_url = f"{geoserver_public_url()}/geoserver/{gs_flood_inputs_workspace}/ows"
 
     # Read the HTML template for plot in infobox for TerriaJS
     plot_infobox_path = package_path(Path("flood_model/templates/plot_infobox_template.html"))
@@ -674,7 +674,7 @@ def hydrograph_injection_point_catalog(scenario_id: int, scenario_name: str) -> 
 
     # Fill in plot template vars. Some parts are double escaped so they can be used as moustache templates in TerriaJS.
     plot_title = f"Hydrograph — Injection Point {{{{FID}}}} ({scenario_name})"
-    csv_src = f"{EnvVar.BACKEND_URL}/hydrographs/scenarios/{scenario_id}/features/{{{{FID}}}}"
+    csv_src = f"{backend_public_url()}/hydrographs/scenarios/{scenario_id}/features/{{{{FID}}}}"
     plot_infobox_template = plot_infobox_template.format(
         plot_title=plot_title,
         csv_src=csv_src,
