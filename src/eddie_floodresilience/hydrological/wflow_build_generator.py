@@ -192,7 +192,7 @@ class WflowBuildGenerator:
                 }
             else:
                 forcing_folder = r"hydrological_process/wflow_test_full/era5_hourly_new_*.nc"
-                forcing_path = self.scenario_and_id_folder / forcing_folder
+                forcing_path = self.scenario_and_id_folder.parent / "original_scenario" / forcing_folder
 
                 # Generate configuration section
                 config = {
