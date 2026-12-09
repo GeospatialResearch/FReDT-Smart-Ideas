@@ -50,8 +50,8 @@ class RunsFromOtherDirectory(unittest.TestCase):
         self.addCleanup(os.chdir, self.original_directory)
 
 
-class PackagePathTest(RunsFromOtherDirectory):
-    """Tests for package_path."""
+class PackagedFilesTest(RunsFromOtherDirectory):
+    """Tests that the files that ship with this plugin are found from another directory."""
 
     def test_every_packaged_file_is_found_from_another_directory(self):
         for relative_path in PACKAGED_FILES:
@@ -60,34 +60,19 @@ class PackagePathTest(RunsFromOtherDirectory):
                 self.assertTrue(path.is_file())
                 self.assertGreater(path.stat().st_size, 0)
 
-    def test_returns_an_absolute_path(self):
-        self.assertTrue(package_path(pathlib.Path("static_boundary_instructions.json")).is_absolute())
-
-    def test_keeps_the_file_name(self):
-        # GeoServer names a style after the file, so the name must survive.
-        path = package_path(pathlib.Path("flood_model/templates/viridis_raster.sld"))
-        self.assertEqual("viridis_raster", path.stem)
-
-    def test_path_is_inside_the_installed_package(self):
+    def test_path_is_inside_the_installed_plugin_package(self):
+        # The binding must point at this plugin and not at EDDIE core or a subpackage.
         package_directory = pathlib.Path(eddie_floodresilience.__file__).parent
         path = package_path(pathlib.Path("static_boundary_instructions.json"))
         self.assertEqual(package_directory, path.parent)
 
-    def test_file_content_is_readable(self):
-        path = package_path(pathlib.Path("static_boundary_instructions.json"))
-        self.assertIn("instruction_1", json.loads(path.read_text(encoding="utf-8")))
-
-    def test_missing_file_is_not_an_error_until_it_is_read(self):
-        path = package_path(pathlib.Path("flood_model/templates/does_not_exist.sld"))
-        self.assertFalse(path.exists())
-
-    def test_absolute_path_is_rejected(self):
-        with self.assertRaises(ValueError):
-            package_path(pathlib.Path(self.other_directory.name).resolve())
-
-    def test_path_leaving_the_package_is_rejected(self):
+    def test_bad_paths_are_rejected_like_in_core(self):
         with self.assertRaises(ValueError):
             package_path(pathlib.Path("../config.py"))
+
+    def test_instructions_are_readable(self):
+        path = package_path(pathlib.Path("static_boundary_instructions.json"))
+        self.assertIn("instruction_1", json.loads(path.read_text(encoding="utf-8")))
 
 
 class ViridisStyleTest(RunsFromOtherDirectory):
