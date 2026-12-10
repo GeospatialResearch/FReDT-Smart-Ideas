@@ -20,10 +20,13 @@ Runs backend tasks using Celery. Allowing for multiple long-running tasks to com
 Allows the frontend to send tasks and retrieve status later.
 """
 import json
+import logging
 from typing import List, NamedTuple
 
 import geopandas as gpd
 from celery.signals import setup_logging as celery_setup_logging_signal
+from kombu.exceptions import OperationalError
+from pywps.app.exceptions import ProcessError
 
 from eddie.digitaltwin.caching.find_cached_result import find_cached_result
 from eddie.digitaltwin.caching.store_cached_result import store_cached_result
@@ -49,6 +52,27 @@ class DepthTimePlot(NamedTuple):
 
     depths: List[float]
     times: List[float]
+
+
+def ensure_workers_active() -> None:
+    """
+    Check that a Celery worker is running, so a WPS process fails at once with a clear message and does not wait for
+    a task that nothing will run.
+    EDDIE core only checks this on its own endpoints and not on `/wps`, because not every plugin runs Celery tasks in
+    its WPS processes. These processes always do, so they check it themselves.
+
+    Raises
+    ------
+    ProcessError
+        If no Celery worker answers, or the message broker cannot be reached. PyWPS shows its message to the client.
+    """
+    try:
+        workers_active = bool(app.control.ping())
+    except OperationalError:
+        workers_active = False
+    if not workers_active:
+        logging.warning("Celery workers not active, may indicate a fault")
+        raise ProcessError("Celery workers not active. The model cannot run until a worker is started.")
 
 
 @celery_setup_logging_signal.connect

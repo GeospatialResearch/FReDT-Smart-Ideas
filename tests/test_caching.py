@@ -20,6 +20,9 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+from kombu.exceptions import OperationalError
+from pywps.app.exceptions import ProcessError
+
 from eddie_floodresilience import hydrological_and_hydrodynamic_service as hh_service
 from eddie_floodresilience import processes, tasks
 
@@ -54,6 +57,7 @@ class HandlerCachingTest(unittest.TestCase):
         self.task = mock.MagicMock()
         self.check_cache = mock.patch.object(tasks, "check_cache").start()
         self.cache_results = mock.patch.object(tasks, "cache_results").start()
+        self.ensure_workers_active = mock.patch.object(tasks, "ensure_workers_active").start()
         # The catalogue entries are not under test, and need a database, so replace them.
         for catalog_function in ["landcover_catalog", "catchment_boundary_catalog", "flood_depth_catalog",
                                  "hydrograph_injection_point_catalog", "building_flood_status_catalog"]:
@@ -88,6 +92,56 @@ class HandlerCachingTest(unittest.TestCase):
 
         _process_id, cache_parameters = self.check_cache.delay.call_args.args
         self.assertNotIn("task", cache_parameters)
+
+    def test_checks_for_workers_before_sending_any_task(self):
+        calls = mock.MagicMock()
+        calls.attach_mock(self.ensure_workers_active, "ensure_workers_active")
+        calls.attach_mock(self.check_cache, "check_cache")
+        self.check_cache.delay.return_value.get.return_value = 5
+
+        self.handler(self.request, self.response)
+
+        self.assertEqual("ensure_workers_active", calls.mock_calls[0][0])
+
+    def test_no_worker_stops_the_process_before_any_task_is_sent(self):
+        self.ensure_workers_active.side_effect = ProcessError("Celery workers not active.")
+
+        with self.assertRaises(ProcessError):
+            self.handler(self.request, self.response)
+
+        self.check_cache.delay.assert_not_called()
+        self.task.delay.assert_not_called()
+        self.cache_results.delay.assert_not_called()
+
+
+class EnsureWorkersActiveTest(unittest.TestCase):
+    """Tests for ensure_workers_active, which replaces the check that EDDIE core makes on its own endpoints."""
+
+    def test_a_worker_answering_the_ping_is_accepted(self):
+        with mock.patch.object(tasks.app.control, "ping", return_value=[{"worker@host": {"ok": "pong"}}]):
+            tasks.ensure_workers_active()
+
+    def test_no_worker_answering_the_ping_is_an_error(self):
+        with mock.patch.object(tasks.app.control, "ping", return_value=[]), \
+                self.assertLogs(level="WARNING") as logs:
+            with self.assertRaises(ProcessError):
+                tasks.ensure_workers_active()
+
+        self.assertIn("Celery workers not active", logs.output[0])
+
+    def test_an_unreachable_message_broker_is_an_error(self):
+        with mock.patch.object(tasks.app.control, "ping", side_effect=OperationalError("broker down")):
+            with self.assertRaises(ProcessError):
+                tasks.ensure_workers_active()
+
+    def test_the_error_message_reaches_the_client_as_written(self):
+        # PyWPS reduces a ProcessError message to a few allowed characters, so check that it survives that.
+        with mock.patch.object(tasks.app.control, "ping", return_value=[]):
+            with self.assertRaises(ProcessError) as raised:
+                tasks.ensure_workers_active()
+
+        self.assertIn("Celery workers not active", raised.exception.message)
+        self.assertNotEqual(ProcessError.default_msg, raised.exception.message)
 
 
 class CacheTasksTest(unittest.TestCase):

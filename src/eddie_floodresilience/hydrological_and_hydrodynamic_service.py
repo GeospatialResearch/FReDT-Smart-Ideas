@@ -187,6 +187,9 @@ def handler_for_task(task: Task, color_mapping: LandCoverColorMapping, input_typ
         Callable
             The WPS handler function.
         """
+        # Fail at once if nothing can run the tasks below, instead of waiting for a worker that is not there
+        tasks.ensure_workers_active()
+
         match input_type:
             case InputType.BASELINE:
                 # Inputs can be ignored in a baseline
