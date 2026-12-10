@@ -21,19 +21,31 @@ Allows the frontend to send tasks and retrieve status later.
 """
 import json
 import logging
+import pathlib
 from typing import List, NamedTuple
 
 import geopandas as gpd
+from celery import signals
 from celery.signals import setup_logging as celery_setup_logging_signal
+from celery.worker.consumer import Consumer
 from kombu.exceptions import OperationalError
 from pywps.app.exceptions import ProcessError
+from shapely.geometry import box
 
+# Registers the "StatsNZ", "LINZ" and "MFE" data providers, which the base data in static_boundary_instructions.json is
+# fetched with. EDDIE core does not register them by itself, and importing this module is what does, so it must be
+# imported wherever the data is fetched: here, in the Celery worker that runs the tasks.
+import eddie.digitaltwin.nz_providers  # noqa: F401  # pylint: disable=unused-import
 from eddie.digitaltwin.caching.find_cached_result import find_cached_result
 from eddie.digitaltwin.caching.store_cached_result import store_cached_result
 from eddie.digitaltwin.utils import setup_logging, LogLevel
 from eddie.tasks import OnFailureStateTask, app  # pylint: disable=cyclic-import
 from eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
+from eddie_floodresilience.hydrological_and_hydrodynamic_pipeline import MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
+from eddie_floodresilience.package_files import package_path
+
+log = logging.getLogger(__name__)
 
 
 class DepthTimePlot(NamedTuple):
@@ -79,6 +91,48 @@ def ensure_workers_active() -> None:
 def configure_celery_logging(*_args: tuple, **_kwargs: dict) -> None:  # pylint: disable=missing-param-doc
     """Set up celery logging to use the same logging as if running the modules directly."""
     setup_logging(LogLevel.INFO)
+
+
+def catchment_wkt_in_wgs84(aoi_boundary: list[float]) -> str:
+    """
+    Express an area modelled by this plugin as the WKT polygon that EDDIE core's `add_base_data_to_db` task takes.
+
+    Parameters
+    ----------
+    aoi_boundary : list[float]
+        The area as [xmin, ymin, xmax, ymax] in NZTM (EPSG:2193), as in the hydrological and hydrodynamic pipeline.
+
+    Returns
+    -------
+    str
+        The WKT of the area's polygon in WGS84 (EPSG:4326), which is the CRS that the task expects.
+    """
+    area = gpd.GeoDataFrame(geometry=[box(*aoi_boundary)], crs="EPSG:2193")
+    return area.to_crs(4326).geometry.iloc[0].wkt
+
+
+@signals.worker_ready.connect
+def on_startup(sender: Consumer, **_kwargs: None) -> None:  # pylint: disable=missing-param-doc
+    """
+    Start fetching the base data for the areas that this plugin models, as soon as the Celery worker is ready.
+    Without this the data is fetched when the first model runs, which makes that run slow, and GeoServer has no
+    workspaces to show until then. EDDIE core's task skips what is already in the database, so repeating this on every
+    worker start is cheap.
+
+    Parameters
+    ----------
+    sender : Consumer
+        The Celery worker node instance.
+    """
+    instructions_path = package_path(pathlib.Path("static_boundary_instructions.json"))
+    with sender.app.connection() as connection:
+        for name, aoi_boundary in (("Mataura", MATAURA_AOI_BOUNDARY), ("Whirinaki", WHIRINAKI_AOI_BOUNDARY)):
+            log.info(f"Worker ready: sending the task to add the base data for {name}.")
+            sender.app.send_task(
+                "eddie.tasks.add_base_data_to_db",
+                args=[catchment_wkt_in_wgs84(aoi_boundary), str(instructions_path)],
+                connection=connection
+            )
 
 
 @app.task(base=OnFailureStateTask)

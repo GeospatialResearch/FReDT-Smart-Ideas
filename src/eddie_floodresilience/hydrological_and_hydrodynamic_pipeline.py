@@ -35,6 +35,10 @@ from eddie_floodresilience.tables import PipelineOutput
 
 log = logging.getLogger(__name__)
 
+# The areas that the pre-defined scenarios model, as [xmin, ymin, xmax, ymax] in NZTM (EPSG:2193).
+MATAURA_AOI_BOUNDARY = [1283763.983, 4882997.604, 1289535.012, 4890957.772]
+WHIRINAKI_AOI_BOUNDARY = [1641148, 6072532, 1642796, 6076268]
+
 
 class HydrologicalAndHydrodynamicPipeline:
     """
@@ -679,7 +683,7 @@ def mataura(
 
     # Gore
     num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1283763.983, 4882997.604, 1289535.012, 4890957.772]
+    flood_aoi_boundary = MATAURA_AOI_BOUNDARY
     adjust_manning = False
     flood_model = 'lisflood-fp'
 
@@ -755,7 +759,7 @@ def whirinaki(
     end_time = datetime.fromisoformat("1999-01-22T12:00:00")
 
     num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1641148, 6072532, 1642796, 6076268]
+    flood_aoi_boundary = WHIRINAKI_AOI_BOUNDARY
     # flood_aoi_boundary = [1639270, 6072596, 1642789, 6076268]
     adjust_manning = False
     flood_model = 'lisflood-fp'
