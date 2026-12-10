@@ -349,7 +349,7 @@ class WflowBuildGenerator:
                 "smooth_len": self.resolution * 5,
                 "river_routing": "kinematic_wave",
                 "output_names": {
-                    "river_location__mask": "wflow_river",
+                    "river_location__mask": "river_mask",
                     "river__length": "wflow_riverlength",
                     "river__width": "wflow_riverwidth",
                     "river_bank_water__depth": "RiverDepth",

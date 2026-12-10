@@ -4,6 +4,10 @@ Created on Sat Apr 11 17:11:15 2026
 
 @author: mng42
 """
+from PIL import Image  # load before GDAL to avoid DLL clash
+import netCDF4         # load before GDAL to avoid DLL clash
+from osgeo import gdal
+
 import logging
 from datetime import datetime
 from os import cpu_count
@@ -675,9 +679,9 @@ def mataura(
         Flood model output ID.
     """
     hydro_combination_path = EnvVariable.HYDRO_COMBINATION_PATH_MATAURA
-    forcing_name = 'mataura'  # Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")
+    forcing_name = Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")  # or 'mataura'
     river_name = 'mataura'
-    precipitation_path = EnvVariable.PRECIPITATION_PATH / "mataura"
+    precipitation_path = Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")
     start_time = datetime.fromisoformat("2020-02-03T00:00:00")
     end_time = datetime.fromisoformat("2020-02-05T00:00:00")
 
@@ -883,16 +887,16 @@ if __name__ == '__main__':
     # drainage_gdf = gpd.read_file(
     #     r"H:\forLuke\automation_example\polygons_vectors\whirinaki_vers_002\vectors\drainage.shp"
     # )
-    whirinaki(FloodType.FLUVIAL, None, None)
+    # whirinaki(FloodType.FLUVIAL, None, None)
 
     # # Riverton
     # riverton(FloodType.FLUVIAL, None, None)
 
-    # # Mataura
-    # forest_gdf = gpd.read_file(
-    #     r"D:\Digital_Twin_data\hydrological_hydrodynamic_path_031\mataura\polygons_upstream_thick\polygons.shp"
-    # )
-    # mataura(FloodType.FLUVIAL, None, None)
+    # Mataura
+    forest_gdf = gpd.read_file(
+        r"D:\Digital_Twin_data\hydrological_hydrodynamic_path_031\mataura\polygons_upstream_thick\polygons.shp"
+    )
+    mataura(FloodType.PLUVIAL, None, None)
 
     # # Otautau
     # gdf = gpd.read_file(
