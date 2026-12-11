@@ -24,7 +24,9 @@ import json
 import pathlib
 import unittest
 
-from eddie.digitaltwin.instructions_records_to_db import FetchMode, validate_instruction_fields
+import pandas as pd
+
+from eddie.digitaltwin.instructions_records_to_db import FetchMode, get_non_existing_records, validate_instruction_fields
 from eddie_floodresilience.package_files import package_path
 
 
@@ -40,6 +42,23 @@ class StaticBoundaryInstructionsTest(unittest.TestCase):
         for section, instruction in self.instructions.items():
             with self.subTest(section=section):
                 validate_instruction_fields(section, instruction)
+
+    def test_layer_ids_are_text_like_the_database_column(self):
+        # EDDIE core finds out which instructions are already stored by comparing their layer_id with the text column
+        # in the database. A number never equals text, so every worker start would add the same records again.
+        for section, instruction in self.instructions.items():
+            with self.subTest(section=section):
+                self.assertIsInstance(instruction["layer_id"], str)
+
+    def test_instructions_already_stored_are_not_treated_as_new(self):
+        # The check that EDDIE core makes on every run, with the records as the database returns them.
+        stored = pd.DataFrame({
+            "data_provider": [instruction["data_provider"] for instruction in self.instructions.values()],
+            "layer_id": [str(instruction["layer_id"]) for instruction in self.instructions.values()],
+        })
+        instructions = pd.DataFrame(self.instructions).transpose().reset_index(names="section")
+
+        self.assertTrue(get_non_existing_records(instructions, stored).empty)
 
     def test_the_regions_are_fetched_in_full(self):
         # They cover all of New Zealand, and are small enough to fetch once.

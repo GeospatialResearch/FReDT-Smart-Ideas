@@ -1,7 +1,7 @@
 {
   "instruction_1": {
     "data_provider": "StatsNZ",
-    "layer_id": 111182,
+    "layer_id": "111182",
     "table_name": "region_geometry",
     "fetch_mode": "full",
     "cache_length": "1y",
@@ -9,7 +9,7 @@
   },
   "instruction_2": {
     "data_provider": "StatsNZ",
-    "layer_id": 111181,
+    "layer_id": "111181",
     "table_name": "region_geometry_clipped",
     "fetch_mode": "full",
     "cache_length": "1y",
@@ -17,7 +17,7 @@
   },
   "instruction_3": {
     "data_provider": "LINZ",
-    "layer_id": 101292,
+    "layer_id": "101292",
     "table_name": "nz_building_outlines",
     "fetch_mode": "aoi",
     "unique_column_name": "building_outline_id",
