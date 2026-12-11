@@ -192,7 +192,7 @@ class WflowBuildGenerator:
                 }
             else:
                 forcing_folder = r"hydrological_process/wflow_test_full/era5_hourly_new_*.nc"
-                forcing_path = self.scenario_and_id_folder / forcing_folder
+                forcing_path = self.scenario_and_id_folder.parent / "original_scenario" / forcing_folder
 
                 # Generate configuration section
                 config = {
@@ -349,7 +349,7 @@ class WflowBuildGenerator:
                 "smooth_len": self.resolution * 5,
                 "river_routing": "kinematic_wave",
                 "output_names": {
-                    "river_location__mask": "wflow_river",
+                    "river_location__mask": "river_mask",
                     "river__length": "wflow_riverlength",
                     "river__width": "wflow_riverwidth",
                     "river_bank_water__depth": "RiverDepth",
