@@ -19,7 +19,7 @@
 from datetime import datetime, timezone
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, Column, DateTime, Integer, PrimaryKeyConstraint, String
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Integer, PrimaryKeyConstraint, String
 
 from eddie.digitaltwin.tables import Base
 
@@ -149,7 +149,7 @@ class BuildingFloodStatus(Base):
     unique_id : int
         Unique identifier for each entry (primary key).
     building_outline_id : int
-        Foreign key building outline id matching from nz_building_outlines table
+        Foreign key building outline id matching from nz_building_outlines table (a bigint there too)
     is_flooded : bool
         If the building is flooded or not
     flood_model_id: int.
@@ -158,7 +158,7 @@ class BuildingFloodStatus(Base):
 
     __tablename__ = "building_flood_status"
     unique_id = Column(Integer, primary_key=True, autoincrement=True)
-    building_outline_id = Column(Integer, comment="The building outline id matching from nz_building_outlines table")
+    building_outline_id = Column(BigInteger, comment="The building outline id matching from nz_building_outlines table")
     is_flooded = Column(Boolean, comment="If the building is flooded or not")
     flood_model_id = Column(Integer)
 
