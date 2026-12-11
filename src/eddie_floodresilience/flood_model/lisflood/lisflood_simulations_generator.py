@@ -24,8 +24,8 @@ import platform
 import shutil
 import subprocess
 
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.flood_model import serve_model
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.flood_model import serve_model
 from .lisflood_inputs_generator import TerrainFloodModelGenerator
 from .lisflood_parameters_generator import LisfloodParametersGenerator
 from .lisflood_precipitation import LisfloodPrecipitationFloodModelGenerator

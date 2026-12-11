@@ -29,8 +29,22 @@ RUN mamba env create -f environment.yml
 
 # Make RUN commands use the new environment:
 SHELL ["conda", "run", "-n", "fredt", "/bin/bash", "-c"]
+
+# EDDIE core takes its version from git tags using setuptools-scm. In the image there is no git history to read,
+# because the .git of the lib/eddie submodule is only a pointer to the parent repository's .git directory.
+# So the version is given explicitly. Optionally pass the real one as a PEP 440 version, for example:
+#   docker compose build --build-arg EDDIE_VERSION=5.0.0rc1
+ARG EDDIE_VERSION=0.0.0+unknown
+ENV SETUPTOOLS_SCM_PRETEND_VERSION_FOR_EDDIE=${EDDIE_VERSION}
+
 COPY lib/ lib
 RUN pip install lib/eddie
+
+# Install this plugin, so that EDDIE core can find it through its "eddie.plugins" entry point.
+# --no-deps: dependencies come from environment.yml, and the core was installed from lib/eddie above.
+COPY pyproject.toml README.md LICENSE ./
+COPY src src/
+RUN pip install --no-deps .
 
 RUN <<EOF
     # Export conda environment

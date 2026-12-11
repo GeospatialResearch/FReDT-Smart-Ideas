@@ -18,22 +18,26 @@ from sqlalchemy import insert
 from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.setup_environment import get_database
 from eddie.digitaltwin.tables import create_table
-from eddie.digitaltwin.utils import LogLevel
 
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
-from src.eddie_floodresilience.flood_model.flood_model_parameters_generator import FloodType
-from src.eddie_floodresilience.flood_model.lisflood.lisflood_simulations_generator import \
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
+from eddie_floodresilience.flood_model.flood_model_parameters_generator import FloodType
+from eddie_floodresilience.flood_model.lisflood.lisflood_simulations_generator import \
     LisFloodModelSimulationsGenerator
-from src.eddie_floodresilience.hydrological.wflow_serve_data_generator import WflowServeDataGenerator
-from src.eddie_floodresilience.hydrological.wflow_simulations_generator import WflowSimulationsGenerator
-from src.eddie_floodresilience.preprocessing.terrain_data_for_wflow_generator import TerrainDataWflowGenerator
-from src.eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
-from src.eddie_floodresilience.solutions.nature.nature_based_solution import NatureBasedSolution
-from src.eddie_floodresilience.solutions.engineer.engineering_solution import EngineeringSolution
-from src.eddie_floodresilience.tables import PipelineOutput
+from eddie_floodresilience.hydrological.wflow_serve_data_generator import WflowServeDataGenerator
+from eddie_floodresilience.hydrological.wflow_simulations_generator import WflowSimulationsGenerator
+from eddie_floodresilience.package_files import package_path
+from eddie_floodresilience.preprocessing.terrain_data_for_wflow_generator import TerrainDataWflowGenerator
+from eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
+from eddie_floodresilience.solutions.nature.nature_based_solution import NatureBasedSolution
+from eddie_floodresilience.solutions.engineer.engineering_solution import EngineeringSolution
+from eddie_floodresilience.tables import PipelineOutput
 
 log = logging.getLogger(__name__)
+
+# The areas that the pre-defined scenarios model, as [xmin, ymin, xmax, ymax] in NZTM (EPSG:2193).
+MATAURA_AOI_BOUNDARY = [1283763.983, 4882997.604, 1289535.012, 4890957.772]
+WHIRINAKI_AOI_BOUNDARY = [1641148, 6072532, 1642796, 6076268]
 
 
 class HydrologicalAndHydrodynamicPipeline:
@@ -472,11 +476,7 @@ class HydrologicalAndHydrodynamicPipeline:
 
         # Download external spatial data into database
         bbox_gdf = gpd.GeoDataFrame(geometry=[box(*self.flood_aoi_boundary)], crs="EPSG:2193")
-        retrieve_from_instructions.main(
-            bbox_gdf,
-            Path("src/eddie_floodresilience/static_boundary_instructions.json"),
-            log_level=LogLevel.INFO
-        )
+        retrieve_from_instructions.main(bbox_gdf, package_path(Path("static_boundary_instructions.json")))
 
         # Set scenario
         scenario_and_id_folder = self.scenario_folder_generator()
@@ -683,7 +683,7 @@ def mataura(
 
     # Gore
     num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1283763.983, 4882997.604, 1289535.012, 4890957.772]
+    flood_aoi_boundary = MATAURA_AOI_BOUNDARY
     adjust_manning = False
     flood_model = 'lisflood-fp'
 
@@ -759,7 +759,7 @@ def whirinaki(
     end_time = datetime.fromisoformat("1999-01-22T12:00:00")
 
     num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1641148, 6072532, 1642796, 6076268]
+    flood_aoi_boundary = WHIRINAKI_AOI_BOUNDARY
     # flood_aoi_boundary = [1639270, 6072596, 1642789, 6076268]
     adjust_manning = False
     flood_model = 'lisflood-fp'

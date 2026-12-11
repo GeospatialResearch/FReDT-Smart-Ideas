@@ -28,8 +28,8 @@ import xarray as xr
 from rasterio.enums import Resampling
 from scipy.ndimage import binary_dilation
 
-from src.eddie_floodresilience.preprocessing.terrain_data_manipulator import TerrainFilter
-from src.eddie_floodresilience.preprocessing.terrain_attributes_generator import TerrainAttributesGenerator
+from eddie_floodresilience.preprocessing.terrain_data_manipulator import TerrainFilter
+from eddie_floodresilience.preprocessing.terrain_attributes_generator import TerrainAttributesGenerator
 
 
 class TerrainFloodModelGenerator:

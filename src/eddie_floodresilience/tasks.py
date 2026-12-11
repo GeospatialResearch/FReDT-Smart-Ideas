@@ -20,16 +20,32 @@ Runs backend tasks using Celery. Allowing for multiple long-running tasks to com
 Allows the frontend to send tasks and retrieve status later.
 """
 import json
+import logging
+import pathlib
 from typing import List, NamedTuple
 
 import geopandas as gpd
+from celery import chain, signals
 from celery.signals import setup_logging as celery_setup_logging_signal
+from celery.worker.consumer import Consumer
+from kombu.exceptions import OperationalError
+from pywps.app.exceptions import ProcessError
+from shapely.geometry import box
 
-from eddie.digitaltwin import cache_new_results, check_cache_results
+# Registers the "StatsNZ", "LINZ" and "MFE" data providers, which the base data in static_boundary_instructions.json is
+# fetched with. EDDIE core does not register them by itself, and importing this module is what does, so it must be
+# imported wherever the data is fetched: here, in the Celery worker that runs the tasks.
+import eddie.digitaltwin.nz_providers  # noqa: F401  # pylint: disable=unused-import
+from eddie.digitaltwin.caching.find_cached_result import find_cached_result
+from eddie.digitaltwin.caching.store_cached_result import store_cached_result
 from eddie.digitaltwin.utils import setup_logging, LogLevel
 from eddie.tasks import OnFailureStateTask, app  # pylint: disable=cyclic-import
-from src.eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
-from src.eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
+from eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
+from eddie_floodresilience.hydrological_and_hydrodynamic_pipeline import MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY
+from eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
+from eddie_floodresilience.package_files import package_path
+
+log = logging.getLogger(__name__)
 
 
 class DepthTimePlot(NamedTuple):
@@ -50,22 +66,93 @@ class DepthTimePlot(NamedTuple):
     times: List[float]
 
 
+def ensure_workers_active() -> None:
+    """
+    Check that a Celery worker is running, so a WPS process fails at once with a clear message and does not wait for
+    a task that nothing will run.
+    EDDIE core only checks this on its own endpoints and not on `/wps`, because not every plugin runs Celery tasks in
+    its WPS processes. These processes always do, so they check it themselves.
+
+    Raises
+    ------
+    ProcessError
+        If no Celery worker answers, or the message broker cannot be reached. PyWPS shows its message to the client.
+    """
+    try:
+        workers_active = bool(app.control.ping())
+    except OperationalError:
+        workers_active = False
+    if not workers_active:
+        logging.warning("Celery workers not active, may indicate a fault")
+        raise ProcessError("Celery workers not active. The model cannot run until a worker is started.")
+
+
 @celery_setup_logging_signal.connect
 def configure_celery_logging(*_args: tuple, **_kwargs: dict) -> None:  # pylint: disable=missing-param-doc
     """Set up celery logging to use the same logging as if running the modules directly."""
     setup_logging(LogLevel.INFO)
 
 
-@app.task(base=OnFailureStateTask)
-def cache_results(flood_model_id: int, scenario_options: dict) -> int:
+def catchment_wkt_in_wgs84(aoi_boundary: list[float]) -> str:
     """
-    Task to cache the scenario options used to generate an existing model with the given model id, for faster retrieval.
+    Express an area modelled by this plugin as the WKT polygon that EDDIE core's `add_base_data_to_db` task takes.
+
+    Parameters
+    ----------
+    aoi_boundary : list[float]
+        The area as [xmin, ymin, xmax, ymax] in NZTM (EPSG:2193), as in the hydrological and hydrodynamic pipeline.
+
+    Returns
+    -------
+    str
+        The WKT of the area's polygon in WGS84 (EPSG:4326), which is the CRS that the task expects.
+    """
+    area = gpd.GeoDataFrame(geometry=[box(*aoi_boundary)], crs="EPSG:2193")
+    return area.to_crs(4326).geometry.iloc[0].wkt
+
+
+@signals.worker_ready.connect
+def on_startup(sender: Consumer, **_kwargs: None) -> None:  # pylint: disable=missing-param-doc
+    """
+    Start fetching the base data for the areas that this plugin models, as soon as the Celery worker is ready.
+    Without this the data is fetched when the first model runs, which makes that run slow, and GeoServer has no
+    workspaces to show until then. EDDIE core's task skips what is already in the database, so repeating this on every
+    worker start is cheap.
+    The tasks are chained, so each starts when the one before it has finished. They create the same GeoServer
+    workspaces and data stores, so running them at the same time can make them collide on a new GeoServer.
+
+    Parameters
+    ----------
+    sender : Consumer
+        The Celery worker node instance.
+    """
+    instructions_path = str(package_path(pathlib.Path("static_boundary_instructions.json")))
+    # Immutable signatures, so that a task does not receive the result of the one before it as an extra argument
+    base_data_tasks = [
+        sender.app.signature(
+            "eddie.tasks.add_base_data_to_db",
+            args=[catchment_wkt_in_wgs84(aoi_boundary), instructions_path],
+            immutable=True
+        )
+        for aoi_boundary in (MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY)
+    ]
+    log.info(f"Worker ready: sending {len(base_data_tasks)} tasks, one after the other, to add the base data.")
+    chain(*base_data_tasks).apply_async()
+
+
+@app.task(base=OnFailureStateTask)
+def cache_results(flood_model_id: int, process_id: str, process_parameters: dict) -> int:
+    """
+    Task to cache the parameters used to generate an existing model with the given model id, for faster retrieval.
 
     Parameters
     ----------
     flood_model_id : int
         The database id of the existing model output to attach the cached parameters to.
-    scenario_options : dict
+    process_id : str
+        The identifier of the WPS process that produced the model, as namespaced by EDDIE core,
+        e.g. "floodresilience.whirinaki1999".
+    process_parameters : dict
         The input parameters to the model to cache, which must match for later retrieval.
 
     Returns
@@ -73,18 +160,22 @@ def cache_results(flood_model_id: int, scenario_options: dict) -> int:
     int
         model_id re-returned to allow method chaining.
     """
-    cache_new_results.main(flood_model_id, scenario_options)
+    # No AOI is stored, so the cache only matches an identical process and parameters (a fixed-catchment study).
+    store_cached_result(process_id, process_parameters, str(flood_model_id))
     return flood_model_id
 
 
 @app.task(base=OnFailureStateTask)
-def check_cache(scenario_options: dict) -> int | None:
+def check_cache(process_id: str, process_parameters: dict) -> int | None:
     """
-    Check cache table for model output generated from identical scenario_options, and finds matching model ID.
+    Check the cache for a model output generated by the same process from identical process_parameters.
 
     Parameters
     ----------
-    scenario_options : dict
+    process_id : str
+        The identifier of the WPS process requesting the model, as namespaced by EDDIE core,
+        e.g. "floodresilience.whirinaki1999".
+    process_parameters : dict
         The model input parameters, which must match exactly with the cached results for a positive match.
 
     Returns
@@ -92,8 +183,10 @@ def check_cache(scenario_options: dict) -> int | None:
     int | None
         Returns the matching model_id if a match is found. Otherwise, None.
     """
-    flood_model_id = check_cache_results.main(scenario_options)
-    return flood_model_id
+    # No AOI is passed, so only an identical process and parameters match (a fixed-catchment study).
+    output_id = find_cached_result(process_id, process_parameters)
+    # The cache stores output ids as text, but model ids are integers.
+    return None if output_id is None else int(output_id)
 
 
 @app.task(base=OnFailureStateTask)
