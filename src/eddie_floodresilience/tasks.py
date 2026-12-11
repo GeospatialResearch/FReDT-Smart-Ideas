@@ -25,7 +25,7 @@ import pathlib
 from typing import List, NamedTuple
 
 import geopandas as gpd
-from celery import signals
+from celery import chain, signals
 from celery.signals import setup_logging as celery_setup_logging_signal
 from celery.worker.consumer import Consumer
 from kombu.exceptions import OperationalError
@@ -118,21 +118,26 @@ def on_startup(sender: Consumer, **_kwargs: None) -> None:  # pylint: disable=mi
     Without this the data is fetched when the first model runs, which makes that run slow, and GeoServer has no
     workspaces to show until then. EDDIE core's task skips what is already in the database, so repeating this on every
     worker start is cheap.
+    The tasks are chained, so each starts when the one before it has finished. They create the same GeoServer
+    workspaces and data stores, so running them at the same time can make them collide on a new GeoServer.
 
     Parameters
     ----------
     sender : Consumer
         The Celery worker node instance.
     """
-    instructions_path = package_path(pathlib.Path("static_boundary_instructions.json"))
-    with sender.app.connection() as connection:
-        for name, aoi_boundary in (("Mataura", MATAURA_AOI_BOUNDARY), ("Whirinaki", WHIRINAKI_AOI_BOUNDARY)):
-            log.info(f"Worker ready: sending the task to add the base data for {name}.")
-            sender.app.send_task(
-                "eddie.tasks.add_base_data_to_db",
-                args=[catchment_wkt_in_wgs84(aoi_boundary), str(instructions_path)],
-                connection=connection
-            )
+    instructions_path = str(package_path(pathlib.Path("static_boundary_instructions.json")))
+    # Immutable signatures, so that a task does not receive the result of the one before it as an extra argument
+    base_data_tasks = [
+        sender.app.signature(
+            "eddie.tasks.add_base_data_to_db",
+            args=[catchment_wkt_in_wgs84(aoi_boundary), instructions_path],
+            immutable=True
+        )
+        for aoi_boundary in (MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY)
+    ]
+    log.info(f"Worker ready: sending {len(base_data_tasks)} tasks, one after the other, to add the base data.")
+    chain(*base_data_tasks).apply_async()
 
 
 @app.task(base=OnFailureStateTask)

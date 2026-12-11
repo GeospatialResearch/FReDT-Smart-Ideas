@@ -114,6 +114,63 @@ class HandlerCachingTest(unittest.TestCase):
         self.cache_results.delay.assert_not_called()
 
 
+class OnStartupTest(unittest.TestCase):
+    """Tests for the base data tasks that the plugin sends when a Celery worker is ready."""
+
+    def setUp(self):
+        self.worker = mock.MagicMock()
+        # Real signatures and chain, so that what is sent is checked and not only that something was called
+        self.worker.app.signature.side_effect = tasks.app.signature
+        self.send = mock.patch("celery.canvas._chain.apply_async").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_sends_one_task_for_each_modelled_area_in_a_single_chain(self):
+        with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
+            tasks.on_startup(self.worker)
+
+        chain.assert_called_once()
+        signatures = chain.call_args.args
+        self.assertEqual(2, len(signatures))
+        self.send.assert_called_once()
+
+    def test_every_task_is_core_add_base_data_to_db_with_the_instructions_file(self):
+        with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
+            tasks.on_startup(self.worker)
+
+        for signature in chain.call_args.args:
+            self.assertEqual("eddie.tasks.add_base_data_to_db", signature.task)
+            wkt, instructions_path = signature.args
+            self.assertTrue(wkt.startswith("POLYGON"))
+            self.assertTrue(instructions_path.endswith("static_boundary_instructions.json"))
+
+    def test_tasks_ignore_the_result_of_the_task_before_them(self):
+        # A task in a chain is otherwise given the previous result as an extra first argument, which this one rejects.
+        with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
+            tasks.on_startup(self.worker)
+
+        for signature in chain.call_args.args:
+            self.assertTrue(signature.immutable)
+
+    def test_each_modelled_area_is_sent_once(self):
+        with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
+            tasks.on_startup(self.worker)
+
+        areas = [signature.args[0] for signature in chain.call_args.args]
+        self.assertEqual(len(areas), len(set(areas)))
+        self.assertEqual(
+            [tasks.catchment_wkt_in_wgs84(tasks.MATAURA_AOI_BOUNDARY),
+             tasks.catchment_wkt_in_wgs84(tasks.WHIRINAKI_AOI_BOUNDARY)],
+            areas
+        )
+
+    def test_the_handler_is_connected_to_the_worker_ready_signal_once(self):
+        from celery import signals  # pylint: disable=import-outside-toplevel
+        receivers = [receiver() if callable(receiver) else receiver for _, receiver in signals.worker_ready.receivers]
+        ours = [receiver for receiver in receivers if getattr(receiver, "__name__", "") == "on_startup"
+                and receiver.__module__ == tasks.__name__]
+        self.assertEqual(1, len(ours))
+
+
 class EnsureWorkersActiveTest(unittest.TestCase):
     """Tests for ensure_workers_active, which replaces the check that EDDIE core makes on its own endpoints."""
 
