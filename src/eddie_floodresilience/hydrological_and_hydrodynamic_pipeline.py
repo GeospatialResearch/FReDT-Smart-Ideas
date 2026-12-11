@@ -4,11 +4,15 @@ Created on Sat Apr 11 17:11:15 2026
 
 @author: mng42
 """
+from PIL import Image  # load before GDAL to avoid DLL clash
+import netCDF4         # load before GDAL to avoid DLL clash
+from osgeo import gdal
+
 import logging
 from datetime import datetime
 from os import cpu_count
 from pathlib import Path
-from typing import Union
+from typing import Union, Any
 
 import geopandas as gpd
 import pandas as pd
@@ -517,24 +521,72 @@ class HydrologicalAndHydrodynamicPipeline:
         return flood_model_output_id
 
 
-# OTAUTAU
-def otautau(
-    flood_type: FloodType = FloodType.FLUVIAL,
-    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-    engineer_scenario_gdf: pd.DataFrame | None = None
+# SET UP SIMULATION RUN
+
+# Path to forcing data
+SOUTHLAND = "Mataura/merge_gauges_HIRDS_001"
+NORTHLAND = "Whirinaki/merge_gauges_HIRDS_004"
+
+# Set up sites
+SITES: dict[str, dict[str, Any]] = {
+    'whirinaki': {
+        'path': EnvVariable.HYDRO_COMBINATION_PATH_WHIRINAKI,
+        'forcing': NORTHLAND,
+        'start': "1999-01-20T00:00:00",
+        'end': "1999-01-22T12:00:00",
+        'aoi': [1641148, 6072532, 1642796, 6076268],
+        'resolution': 50, 'threshold': 1000
+    },
+    'mataura': {
+        'path': EnvVariable.HYDRO_COMBINATION_PATH_MATAURA,
+        'forcing': SOUTHLAND,
+        'start': "2020-02-03T00:00:00",
+        'end': "2020-02-05T00:00:00",
+        'aoi': [1283763.983, 4882997.604, 1289535.012, 4890957.772],
+        'resolution': 200, 'threshold': 25000
+    },
+    'otautau': {
+        'path': EnvVariable.HYDRO_COMBINATION_PATH_OTAUTAU,
+        'forcing': SOUTHLAND,
+        'start': "2020-02-03T00:00:00",
+        'end': "2020-02-05T00:00:00",
+        'aoi': [1211523.632, 4876273.859, 1215360.720, 4880693.039],
+        'resolution': 200, 'threshold': 25000
+    },
+    'riverton': {
+        'path': EnvVariable.HYDRO_COMBINATION_PATH_RIVERTON,
+        'forcing': SOUTHLAND,
+        'start': "2020-02-03T00:00:00",
+        'end': "2020-02-05T00:00:00",
+        'aoi': [1210562.138, 4853975.041, 1217304.262, 4857445.962],
+        'resolution': 200, 'threshold': 25000
+    }
+}
+
+
+# Set up simulation run function
+def run_simulation(
+        river_name: str,
+        flood_type: FloodType = FloodType.FLUVIAL,
+        nature_scenario_gdf: gpd.GeoDataFrame | None = None,
+        engineer_scenario_gdf: gpd.GeoDataFrame | None = None
 ) -> int:
     """
-    Run a hydrological and hydrodynamic simulation for Otautau.
+    Run a hydrological and hydrodynamic simulation for one site in SITES.
 
     Parameters
     ----------
+    river_name : str
+        Site name, must be a key in SITES:
+        'otautau', 'mataura', 'riverton', 'whirinaki', etc.
     flood_type : FloodType = FloodType.FLUVIAL
-        Either FLUVIAL or PLUVIAL. Default is FLUVIAL
-    nature_scenario_gdf: gpd.GeoDataFrame | None
+        Either FLUVIAL or PLUVIAL. Default is FLUVIAL.
+    nature_scenario_gdf : gpd.GeoDataFrame | None
         Polygons that are used to change the landcover information.
         This polygon dataframe has 'landcover_name' column with new values.
-    engineer_scenario_gdf: gpd.GeoDataFrame | None
-        GeoDataframe that contains:
+        Default is None (original landcover).
+    engineer_scenario_gdf : gpd.GeoDataFrame | None
+        GeoDataFrame that contains:
             - 'type': 'drainage' or 'stopbank'
             - 'value': If 'drainage', elevation is decreased along drainage line by a 'value'. Default is 0.03 m
                        If 'stopbank', elevation is increased/decreased by the same value.
@@ -542,360 +594,60 @@ def otautau(
             - 's_width': Surface width for 'drainage'. Default is 20m. If 'stopbank', it's 0
             - 'slope': Slope of 'drainage'. Default is 1m.
                        Slope when decreasing 'stopbank' (if necessary). Default is 0
+        Default is None (original elevation).
 
     Returns
     -------
     int
         Flood model output ID.
     """
-    hydro_combination_path = EnvVariable.HYDRO_COMBINATION_PATH_OTAUTAU
-    forcing_name = 'otautau'  # Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")
-    river_name = 'otautau'
-    precipitation_path = Path(r"H:/Barra/Mataura/rainfall_gauges_HIRDS")
-    start_time = datetime.fromisoformat("2020-02-03T00:00:00")
-    end_time = datetime.fromisoformat("2020-02-05T00:00:00")
+    site = SITES[river_name]
+    forcing = EnvVariable.FORCING_PATH / site['forcing']
 
-    # Gore
-    num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1211523.632, 4876273.859, 1215360.720, 4880693.039]
-    adjust_manning = False
-    flood_model = 'lisflood-fp'
+    pipeline = HydrologicalAndHydrodynamicPipeline(
+        hydro_combination_path=site['path'],
 
-    polygons = nature_scenario_gdf  # r'polygons/polygons.shp'
-    vectors = engineer_scenario_gdf  # r'vectors/vectors.csv'
-    resolution = 200
-    threshold = 25000
-    landcover = LandcoverClassDataset.LCDB
+        forcing_name=forcing,
+        river_name=river_name,
+        precipitation_path=forcing,
+        start_time=datetime.fromisoformat(site['start']),
+        end_time=datetime.fromisoformat(site['end']),
 
-    # Set up hydraulic and hydrodynamic pipeline
-    hydrological_hydrodynamic_pipeline = HydrologicalAndHydrodynamicPipeline(
-        hydro_combination_path,
+        num_threads=max(1, cpu_count() - 1),
+        flood_aoi_boundary=site['aoi'],
+        adjust_manning=False,
 
-        forcing_name,
-        river_name,
-        precipitation_path,
-        start_time,
-        end_time,
+        flood_model='lisflood-fp',
+        flood_type=flood_type,
 
-        num_threads,
-        flood_aoi_boundary,
-        adjust_manning,
-
-        flood_model,
-        flood_type,
-
-        polygons,
-        vectors,
-        resolution,
-        threshold,
-        landcover
+        polygons=nature_scenario_gdf,
+        vectors=engineer_scenario_gdf,
+        resolution=site['resolution'],
+        threshold=site['threshold'],
+        landcover=LandcoverClassDataset.LCDB,
     )
-
-    flood_model_output_id = hydrological_hydrodynamic_pipeline.hydrological_and_hydrodynamic_simulation_generator()
-    return flood_model_output_id
-
-
-# # WAIMEA
-# def main():
-#     hydro_combination_path = Path(r"D:/Digital_Twin_data/hydrological_hydrodynamic_waimea_path_027")
-#     forcing_name = Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001") # Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")
-#     river_name = 'waimea'
-#     precipitation_path = Path(r"H:/Barra/Mataura/rainfall_gauges_HIRDS")
-#     start_time = datetime.fromisoformat("2020-02-03T00:00:00")
-#     end_time = datetime.fromisoformat("2020-02-05T00:00:00")
-#
-#     # Gore
-#     num_threads = 8
-#     flood_aoi_boundary = [1274171.417, 4896113.968, 1279068.442, 4899628.700]
-#     adjust_manning = False
-#     flood_model = 'bg-flood'
-#
-#     polygons = None # r'polygons/polygons.shp'
-#     vectors = None # r'vectors/vectors.csv'
-#     resolution = 200
-#     threshold = 25000
-#     landcover = LandcoverClassDataset.LCDB
-#
-#     # Set up hydraulic and hydrodynamic pipeline
-#     hydrological_hydrodynamic_pipeline = HydrologicalAndHydrodynamicPipeline(
-#         hydro_combination_path,
-#
-#         forcing_name,
-#         river_name,
-#         precipitation_path,
-#         start_time,
-#         end_time,
-#
-#         num_threads,
-#         flood_aoi_boundary,
-#         adjust_manning,
-#         flood_model,
-#
-#         polygons,
-#         vectors,
-#         resolution,
-#         threshold,
-#         landcover
-#     )
-#
-#     hydrological_hydrodynamic_pipeline.hydrological_and_hydrodynamic_simulation_generator()
-#
-# if __name__ == '__main__':
-#     main()
-
-
-def mataura(
-    flood_type: FloodType = FloodType.FLUVIAL,
-    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-    engineer_scenario_gdf: pd.DataFrame | None = None
-) -> int:
-    """
-    Run a hydrological and hydrodynamic simulation for Mataura.
-
-    Parameters
-    ----------
-    flood_type : FloodType = FloodType.FLUVIAL
-        Either FLUVIAL or PLUVIAL. Default is FLUVIAL
-    nature_scenario_gdf: gpd.GeoDataFrame | None
-        Polygons that are used to change the landcover information.
-        This polygon dataframe has 'landcover_name' column with new values.
-    engineer_scenario_gdf: gpd.GeoDataFrame | None
-        GeoDataframe that contains:
-            - 'type': 'drainage' or 'stopbank'
-            - 'value': If 'drainage', elevation is decreased along drainage line by a 'value'. Default is 0.03 m
-                       If 'stopbank', elevation is increased/decreased by the same value.
-            - 'b_width': Base width for 'drainage'. Default is 12m. If 'stopbank', it's 0
-            - 's_width': Surface width for 'drainage'. Default is 20m. If 'stopbank', it's 0
-            - 'slope': Slope of 'drainage'. Default is 1m.
-                       Slope when decreasing 'stopbank' (if necessary). Default is 0
-
-    Returns
-    -------
-    int
-        Flood model output ID.
-    """
-    hydro_combination_path = EnvVariable.HYDRO_COMBINATION_PATH_MATAURA
-    forcing_name = Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")  # or 'mataura'
-    river_name = 'mataura'
-    precipitation_path = Path(r"H:/Barra/Mataura/merge_gauges_HIRDS_001")
-    start_time = datetime.fromisoformat("2020-02-03T00:00:00")
-    end_time = datetime.fromisoformat("2020-02-05T00:00:00")
-
-    # Gore
-    num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1283763.983, 4882997.604, 1289535.012, 4890957.772]
-    adjust_manning = False
-    flood_model = 'lisflood-fp'
-
-    polygons = nature_scenario_gdf
-    vectors = engineer_scenario_gdf  # r'vectors/vectors.csv'
-    resolution = 200
-    threshold = 25000
-    landcover = LandcoverClassDataset.LCDB
-
-    # Set up hydraulic and hydrodynamic pipeline
-    hydrological_hydrodynamic_pipeline = HydrologicalAndHydrodynamicPipeline(
-        hydro_combination_path,
-
-        forcing_name,
-        river_name,
-        precipitation_path,
-        start_time,
-        end_time,
-
-        num_threads,
-        flood_aoi_boundary,
-        adjust_manning,
-
-        flood_model,
-        flood_type,
-
-        polygons,
-        vectors,
-        resolution,
-        threshold,
-        landcover
-    )
-
-    flood_model_output_id = hydrological_hydrodynamic_pipeline.hydrological_and_hydrodynamic_simulation_generator()
-    return flood_model_output_id
-
-
-def whirinaki(
-    flood_type: FloodType = FloodType.FLUVIAL,
-    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-    engineer_scenario_gdf: pd.DataFrame | None = None
-) -> int:
-    """
-    Run a hydrological and hydrodynamic simulation for Whirinaki.
-
-    Parameters
-    ----------
-    flood_type : FloodType = FloodType.FLUVIAL
-        Either FLUVIAL or PLUVIAL. Default is FLUVIAL
-    nature_scenario_gdf: gpd.GeoDataFrame | None
-        Polygons that are used to change the landcover information.
-        This polygon dataframe has 'landcover_name' column with new values.
-    engineer_scenario_gdf: gpd.GeoDataFrame | None
-        GeoDataframe that contains:
-            - 'type': 'drainage' or 'stopbank'
-            - 'value': If 'drainage', elevation is decreased along drainage line by a 'value'. Default is 0.03 m
-                       If 'stopbank', elevation is increased/decreased by the same value.
-            - 'b_width': Base width for 'drainage'. Default is 12m. If 'stopbank', it's 0
-            - 's_width': Surface width for 'drainage'. Default is 20m. If 'stopbank', it's 0
-            - 'slope': Slope of 'drainage'. Default is 1m.
-                       Slope when decreasing 'stopbank' (if necessary). Default is 0
-
-    Returns
-    -------
-    int
-        Flood model output ID.
-    """
-    hydro_combination_path = EnvVariable.HYDRO_COMBINATION_PATH_WHIRINAKI
-    forcing_name = 'whirinaki'
-    river_name = 'whirinaki'
-    precipitation_path = EnvVariable.PRECIPITATION_PATH / "whirinaki"
-    start_time = datetime.fromisoformat("1999-01-20T00:00:00")
-    end_time = datetime.fromisoformat("1999-01-22T12:00:00")
-
-    num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1641148, 6072532, 1642796, 6076268]
-    # flood_aoi_boundary = [1639270, 6072596, 1642789, 6076268]
-    adjust_manning = False
-    flood_model = 'lisflood-fp'
-
-    polygons = nature_scenario_gdf
-    vectors = engineer_scenario_gdf  # r'vectors/vectors.csv'
-    resolution = 50
-    threshold = 1000
-    landcover = LandcoverClassDataset.LCDB
-
-    # Set up hydraulic and hydrodynamic pipeline
-    hydrological_hydrodynamic_pipeline = HydrologicalAndHydrodynamicPipeline(
-        hydro_combination_path,
-
-        forcing_name,
-        river_name,
-        precipitation_path,
-        start_time,
-        end_time,
-
-        num_threads,
-        flood_aoi_boundary,
-        adjust_manning,
-
-        flood_model,
-        flood_type,
-
-        polygons,
-        vectors,
-        resolution,
-        threshold,
-        landcover
-    )
-
-    flood_model_output_id = hydrological_hydrodynamic_pipeline.hydrological_and_hydrodynamic_simulation_generator()
-    return flood_model_output_id
-
-
-# RIVERTON
-def riverton(
-    flood_type: FloodType = FloodType.FLUVIAL,
-    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-    engineer_scenario_gdf: pd.DataFrame | None = None
-) -> int:
-    """
-    Run a hydrological and hydrodynamic simulation for Riverton.
-
-    Parameters
-    ----------
-    flood_type : FloodType = FloodType.FLUVIAL
-        Either FLUVIAL or PLUVIAL. Default is FLUVIAL
-    nature_scenario_gdf: gpd.GeoDataFrame | None
-        Polygons that are used to change the landcover information.
-        This polygon dataframe has 'landcover_name' column with new values.
-    engineer_scenario_gdf: gpd.GeoDataFrame | None
-        GeoDataframe that contains:
-            - 'type': 'drainage' or 'stopbank'
-            - 'value': If 'drainage', elevation is decreased along drainage line by a 'value'. Default is 0.03 m
-                       If 'stopbank', elevation is increased/decreased by the same value.
-            - 'b_width': Base width for 'drainage'. Default is 12m. If 'stopbank', it's 0
-            - 's_width': Surface width for 'drainage'. Default is 20m. If 'stopbank', it's 0
-            - 'slope': Slope of 'drainage'. Default is 1m.
-                       Slope when decreasing 'stopbank' (if necessary). Default is 0
-
-    Returns
-    -------
-    int
-        Flood model output ID.
-    """
-    hydro_combination_path = EnvVariable.HYDRO_COMBINATION_PATH_RIVERTON
-    forcing_name = 'riverton'  # Forcing data is already pre-processed
-    river_name = 'riverton'
-    precipitation_path = EnvVariable.PRECIPITATION_PATH / "mataura"  # Mataura data is for Southland
-    start_time = datetime.fromisoformat("2020-02-03T00:00:00")
-    end_time = datetime.fromisoformat("2020-02-05T00:00:00")
-
-    num_threads = max(1, cpu_count() - 1)
-    flood_aoi_boundary = [1210562.138, 4853975.041, 1217304.262, 4857445.962]
-    adjust_manning = False
-    flood_model = 'lisflood-fp'
-
-    polygons = nature_scenario_gdf
-    vectors = engineer_scenario_gdf  # r'vectors/vectors.csv'
-    resolution = 200
-    threshold = 25000
-    landcover = LandcoverClassDataset.LCDB
-
-    # Set up hydraulic and hydrodynamic pipeline
-    hydrological_hydrodynamic_pipeline = HydrologicalAndHydrodynamicPipeline(
-        hydro_combination_path,
-
-        forcing_name,
-        river_name,
-        precipitation_path,
-        start_time,
-        end_time,
-
-        num_threads,
-        flood_aoi_boundary,
-        adjust_manning,
-
-        flood_model,
-        flood_type,
-
-        polygons,
-        vectors,
-        resolution,
-        threshold,
-        landcover
-    )
-
-    flood_model_output_id = hydrological_hydrodynamic_pipeline.hydrological_and_hydrodynamic_simulation_generator()
-    return flood_model_output_id
+    return pipeline.hydrological_and_hydrodynamic_simulation_generator()
 
 
 if __name__ == '__main__':
-    # # Whirinaki
+    # Whirinaki
     # forest_gdf = gpd.read_file(
     #     r"H:\forLuke\automation_example\polygons_vectors\whirinaki_vers_002\polygons\polygons.shp"
     # )
-    # drainage_gdf = gpd.read_file(
-    #     r"H:\forLuke\automation_example\polygons_vectors\whirinaki_vers_002\vectors\drainage.shp"
-    # )
-    # whirinaki(FloodType.FLUVIAL, None, None)
-
-    # # Riverton
-    # riverton(FloodType.FLUVIAL, None, None)
+    # run_simulation('whirinaki', FloodType.FLUVIAL, None, None)
 
     # Mataura
     forest_gdf = gpd.read_file(
         r"D:\Digital_Twin_data\hydrological_hydrodynamic_path_031\mataura\polygons_upstream_thick\polygons.shp"
     )
-    mataura(FloodType.PLUVIAL, None, None)
+    run_simulation('mataura', FloodType.FLUVIAL, None, None)
 
-    # # Otautau
+    # Otautau
     # gdf = gpd.read_file(
     #     r"D:\Digital_Twin_data\hydrological_hydrodynamic_path_031\otautau\polygons\polygons.shp"
     # )
-    # otautau(FloodType.FLUVIAL, None, None)
+    # run_simulation('otautau', FloodType.FLUVIAL, None, None)
+
+    # Riverton
+    # run_simulation('riverton', FloodType.FLUVIAL, None, None)
+

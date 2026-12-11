@@ -103,7 +103,7 @@ class GroundwaterParameterGenerator:
             Staticmaps with groundwater parameters added
         """
         dims = ds["land_elevation"].dims
-        river = ds["river_mask"].values == 1  # wflow_river is 1/NaN
+        river = ds["river_mask"].values == 1  # river_mask is 1/NaN
 
         # Conductivity and specific yield
         conductivity = ds["KsatVer"].values / self.conductivity_divisor
