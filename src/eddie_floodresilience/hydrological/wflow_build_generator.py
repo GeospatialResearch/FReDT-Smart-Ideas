@@ -332,6 +332,10 @@ class WflowBuildGenerator:
         # Set up river path
         river_path = self.hydromt_path / "river_data" / self.river_name / f"{self.river_name}.json"
 
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
         # Get river information
         with open(river_path, "r", encoding="utf-8") as f:
             river_information = json.load(f)['setup_rivers']
@@ -551,6 +555,12 @@ class WflowBuildGenerator:
         """
         # Read Json file to collect some site information
         river_path = self.hydromt_path / f"river_data/{self.river_name}/{self.river_name}.json"
+
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
+        # Get river information
         with open(river_path, "r", encoding="utf-8") as f:
             site = json.load(f)['setup_constant_pars']
 

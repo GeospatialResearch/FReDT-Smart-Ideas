@@ -152,9 +152,15 @@ class WflowSimulationsGenerator:
         dict
             Dictionary of river-specific parameters
         """
-        json_path = Path(self.hydromt_path) / "river_data" / self.river_name / f"{self.river_name}.json"
-        log.info(f"Loading river parameters from {json_path}")
-        with open(json_path, "r", encoding="utf-8") as f:
+        # Set up river path
+        river_path = Path(self.hydromt_path) / "river_data" / self.river_name / f"{self.river_name}.json"
+
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
+        log.info(f"Loading river parameters from {river_path}")
+        with open(river_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
     def files_for_preprocessing_generator(self) -> None:
@@ -228,6 +234,8 @@ class WflowSimulationsGenerator:
 
     def groundwater_parameters_command(self) -> None:
         """Set up groundwater parameters for wflow simulation"""
+        log.info("Set up groundwater parameters for wflow simulation")
+
         # Read groundwater parameters from json
         gw_pars = self.river_params["setup_groundwater_pars"]
 
@@ -247,6 +255,8 @@ class WflowSimulationsGenerator:
 
     def lai_modification_command(self) -> None:
         """Modify LAI data according to the nature-based solution scenario"""
+        log.info("Modify LAI data according to the nature-based solution scenario")
+
         # Set up settings to modify LAI data
         lai_modification = LAIModification(
             staticmaps_original=Path(self.scenario_and_id_folder.parent, "original_scenario",
@@ -267,6 +277,8 @@ class WflowSimulationsGenerator:
             kvfrac for each soil layer inside the polygons, from top to bottom.
             Ex: (0.023, 1.0, 1.0, 1.0, 1.0, 1.0) for wetland
         """
+        log.info("Modify kvfrac data according to the nature-based solution scenario")
+
         # Set up settings to modify kvfrac data
         kvfrac_modification = KvfracModification(
             staticmaps_original=Path(self.scenario_and_id_folder.parent, "original_scenario",
@@ -292,6 +304,8 @@ class WflowSimulationsGenerator:
             Value used to scale the river exfiltration conductance inside the polygons.
             exfilt_cond = original exfilt_cond * exfilt_multiplier. Ex: 0.5 for wetland
         """
+        log.info("Modify infilt_cond and exfilt_cond for wetland restoration scenario")
+
         orig = Path(self.scenario_and_id_folder.parent, "original_scenario",
                     "hydrological_process", "wflow_test_full", "staticmaps.nc")
         scen = self.hydrological_process_path / "wflow_test_full" / "staticmaps.nc"
@@ -339,11 +353,11 @@ class WflowSimulationsGenerator:
 
     def wflow_model_simulations_pipeline(self) -> None:
         """Generate wflow model simulation"""
-        # Generate files for preprocessing
-        self.files_for_preprocessing_generator()
-
-        # Preprocess data for wflow model
-        self.preprocessing_command()
+        # # Generate files for preprocessing
+        # self.files_for_preprocessing_generator()
+        #
+        # # Preprocess data for wflow model
+        # self.preprocessing_command()
 
         # Fix diluted LAI for converted land cover (nature scenarios only)
         if self.polygons is not None:

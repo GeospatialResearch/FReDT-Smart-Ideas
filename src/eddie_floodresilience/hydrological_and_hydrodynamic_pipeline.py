@@ -4,6 +4,10 @@ Created on Sat Apr 11 17:11:15 2026
 
 @author: mng42
 """
+from PIL import Image  # load before GDAL to avoid DLL clash
+import netCDF4         # load before GDAL to avoid DLL clash
+from osgeo import gdal
+
 import logging
 from datetime import datetime
 from os import cpu_count
@@ -485,8 +489,8 @@ class HydrologicalAndHydrodynamicPipeline:
         # Apply land cover solution
         # (this would be for both landcover and elevation solutions)
         if self.polygons is not None:
-            # Apply solutions
-            self.total_solutions(scenario_and_id_folder)
+            # # Apply solutions
+            # self.total_solutions(scenario_and_id_folder)
 
             # Generate wflow data
             self.wflow_data_pipeline(scenario_and_id_folder)
@@ -636,7 +640,7 @@ if __name__ == '__main__':
     forest_gdf = gpd.read_file(
         r"D:\Digital_Twin_data\hydrological_hydrodynamic_path_031\mataura\polygons_upstream_thick\polygons.shp"
     )
-    run_simulation('mataura', FloodType.FLUVIAL, None, None)
+    run_simulation('mataura', FloodType.FLUVIAL, forest_gdf, None)
 
     # Otautau
     # gdf = gpd.read_file(

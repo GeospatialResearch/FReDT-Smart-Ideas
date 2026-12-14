@@ -375,7 +375,7 @@ class DataCatalogGenerator:
             crs = 4326
 
         # Set up lai directory
-        lai_path = str(Path(self.hydromt_path / fr"river_data/{self.river_name}/modis_lai.nc"))
+        lai_path = str(Path(self.hydromt_path / fr"modis_lai_NZ.nc"))
 
         # Set up lai information for wflow
         lai = {
