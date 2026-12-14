@@ -353,11 +353,11 @@ class WflowSimulationsGenerator:
 
     def wflow_model_simulations_pipeline(self) -> None:
         """Generate wflow model simulation"""
-        # # Generate files for preprocessing
-        # self.files_for_preprocessing_generator()
-        #
-        # # Preprocess data for wflow model
-        # self.preprocessing_command()
+        # Generate files for preprocessing
+        self.files_for_preprocessing_generator()
+
+        # Preprocess data for wflow model
+        self.preprocessing_command()
 
         # Fix diluted LAI for converted land cover (nature scenarios only)
         if self.polygons is not None:
