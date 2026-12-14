@@ -23,6 +23,7 @@ have to repeat its own name on every call.
 """
 
 from functools import partial
+import pathlib
 
 from eddie.package_files import package_path as _package_path
 
@@ -36,3 +37,20 @@ For example, `package_path(Path("flood_model/templates/viridis_raster.sld"))` is
 plugin package. It is not checked that the file exists.
 It raises a `ValueError` if the path is absolute or leaves the package with "..", as the core function does.
 """
+
+
+def static_files_directory() -> pathlib.Path:
+    """
+    Get the directory of the static files that this plugin serves in GeoServer: the vector files, rasters and styles
+    in `src/static/geo` of this repository.
+
+    These files are beside the package and not inside it, because they are large and are not part of the plugin's
+    code. So they exist only where the plugin runs from its repository, as in an editable install (`pip install -e .`).
+    A regular install does not contain them, and then the returned directory does not exist.
+
+    Returns
+    -------
+    pathlib.Path
+        The absolute path of the directory, wherever the process is running from. It is not checked that it exists.
+    """
+    return package_path(pathlib.Path(".")).parent / "static" / "geo"

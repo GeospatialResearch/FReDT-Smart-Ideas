@@ -29,7 +29,7 @@ from unittest import mock
 import eddie_floodresilience
 from eddie_floodresilience import hydrological_and_hydrodynamic_service as hh_service
 from eddie_floodresilience.flood_model import serve_model
-from eddie_floodresilience.package_files import package_path
+from eddie_floodresilience.package_files import package_path, static_files_directory
 
 PACKAGED_FILES = [
     pathlib.Path("static_boundary_instructions.json"),
@@ -73,6 +73,23 @@ class PackagedFilesTest(RunsFromOtherDirectory):
     def test_instructions_are_readable(self):
         path = package_path(pathlib.Path("static_boundary_instructions.json"))
         self.assertIn("instruction_1", json.loads(path.read_text(encoding="utf-8")))
+
+
+class StaticFilesDirectoryTest(RunsFromOtherDirectory):
+    """Tests for the directory of static files that the plugin serves in GeoServer."""
+
+    def test_directory_is_found_from_another_directory(self):
+        directory = static_files_directory()
+        self.assertTrue(directory.is_absolute())
+        self.assertTrue(directory.is_dir())
+
+    def test_directory_is_the_one_in_this_repository(self):
+        repository_root = pathlib.Path(eddie_floodresilience.__file__).resolve().parents[2]
+        self.assertEqual(repository_root / "src" / "static" / "geo", static_files_directory().resolve())
+
+    def test_directory_holds_the_styles_of_this_plugin(self):
+        # The four styles are committed, so they are there in a fresh checkout.
+        self.assertIn("plasma_0_3m.sld", [path.name for path in static_files_directory().iterdir()])
 
 
 class ViridisStyleTest(RunsFromOtherDirectory):

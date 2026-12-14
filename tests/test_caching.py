@@ -16,6 +16,8 @@
 
 """Tests for how the flood scenario WPS processes use the EDDIE core result cache."""
 
+import pathlib
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -124,24 +126,35 @@ class OnStartupTest(unittest.TestCase):
         self.send = mock.patch("celery.canvas._chain.apply_async").start()
         self.addCleanup(mock.patch.stopall)
 
-    def test_sends_one_task_for_each_modelled_area_in_a_single_chain(self):
+    def test_sends_one_task_for_each_modelled_area_then_the_static_files_in_a_single_chain(self):
         with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
             tasks.on_startup(self.worker)
 
         chain.assert_called_once()
         signatures = chain.call_args.args
-        self.assertEqual(2, len(signatures))
+        self.assertEqual(3, len(signatures))
+        self.assertEqual(["eddie.tasks.add_base_data_to_db"] * 2 + [tasks.add_static_files_to_geoserver.name],
+                         [signature.task for signature in signatures])
         self.send.assert_called_once()
 
-    def test_every_task_is_core_add_base_data_to_db_with_the_instructions_file(self):
+    def test_every_base_data_task_is_core_add_base_data_to_db_with_the_instructions_file(self):
         with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
             tasks.on_startup(self.worker)
 
-        for signature in chain.call_args.args:
+        base_data_signatures = chain.call_args.args[:-1]
+        self.assertEqual(2, len(base_data_signatures))
+        for signature in base_data_signatures:
             self.assertEqual("eddie.tasks.add_base_data_to_db", signature.task)
             wkt, instructions_path = signature.args
             self.assertTrue(wkt.startswith("POLYGON"))
             self.assertTrue(instructions_path.endswith("static_boundary_instructions.json"))
+
+    def test_the_static_files_task_takes_no_arguments(self):
+        with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
+            tasks.on_startup(self.worker)
+
+        static_files_signature = chain.call_args.args[-1]
+        self.assertEqual((), tuple(static_files_signature.args))
 
     def test_tasks_ignore_the_result_of_the_task_before_them(self):
         # A task in a chain is otherwise given the previous result as an extra first argument, which this one rejects.
@@ -155,7 +168,7 @@ class OnStartupTest(unittest.TestCase):
         with mock.patch.object(tasks, "chain", wraps=tasks.chain) as chain:
             tasks.on_startup(self.worker)
 
-        areas = [signature.args[0] for signature in chain.call_args.args]
+        areas = [signature.args[0] for signature in chain.call_args.args[:-1]]
         self.assertEqual(len(areas), len(set(areas)))
         self.assertEqual(
             [tasks.catchment_wkt_in_wgs84(tasks.MATAURA_AOI_BOUNDARY),
@@ -199,6 +212,50 @@ class EnsureWorkersActiveTest(unittest.TestCase):
 
         self.assertIn("Celery workers not active", raised.exception.message)
         self.assertNotEqual(ProcessError.default_msg, raised.exception.message)
+
+
+class AddStaticFilesToGeoserverTest(unittest.TestCase):
+    """Tests for the task that serves this plugin's static files, which EDDIE core only finds from one directory."""
+
+    def setUp(self):
+        self.engine = mock.MagicMock()
+        self.serve = mock.patch.object(tasks.data_to_db, "serve_static_files").start()
+        mock.patch.object(tasks.setup_environment, "get_database", return_value=self.engine).start()
+        self.addCleanup(mock.patch.stopall)
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+
+    def _use_directory(self, directory: pathlib.Path):
+        return mock.patch.object(tasks, "static_files_directory", return_value=directory)
+
+    def test_serves_the_plugins_directory_wherever_the_worker_runs_from(self):
+        plugin_directory = pathlib.Path(self.directory.name) / "static" / "geo"
+        plugin_directory.mkdir(parents=True)
+
+        with self._use_directory(plugin_directory):
+            tasks.add_static_files_to_geoserver()
+
+        self.serve.assert_called_once_with(self.engine.connect.return_value.__enter__.return_value, plugin_directory)
+
+    def test_does_not_serve_again_when_core_already_serves_the_same_directory(self):
+        # A worker run from the repository root: core's relative directory is the plugin's directory.
+        with self._use_directory(tasks.CORE_STATIC_FILES_DIRECTORY.resolve()):
+            tasks.add_static_files_to_geoserver()
+
+        self.serve.assert_not_called()
+
+    def test_a_missing_directory_is_a_warning_and_not_an_error(self):
+        # A regular install does not contain the static files.
+        missing = pathlib.Path(self.directory.name) / "not_there"
+
+        with self._use_directory(missing), self.assertLogs(tasks.log, level="WARNING") as logs:
+            tasks.add_static_files_to_geoserver()
+
+        self.serve.assert_not_called()
+        self.assertIn("does not exist", logs.output[0])
+
+    def test_the_task_is_registered_with_the_celery_app(self):
+        self.assertIn(tasks.add_static_files_to_geoserver.name, tasks.app.tasks)
 
 
 class CacheTasksTest(unittest.TestCase):

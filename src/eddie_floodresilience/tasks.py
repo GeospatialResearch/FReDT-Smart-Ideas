@@ -36,6 +36,7 @@ from shapely.geometry import box
 # fetched with. EDDIE core does not register them by itself, and importing this module is what does, so it must be
 # imported wherever the data is fetched: here, in the Celery worker that runs the tasks.
 import eddie.digitaltwin.nz_providers  # noqa: F401  # pylint: disable=unused-import
+from eddie.digitaltwin import data_to_db, setup_environment
 from eddie.digitaltwin.caching.find_cached_result import find_cached_result
 from eddie.digitaltwin.caching.store_cached_result import store_cached_result
 from eddie.digitaltwin.utils import setup_logging, LogLevel
@@ -43,9 +44,12 @@ from eddie.tasks import OnFailureStateTask, app  # pylint: disable=cyclic-import
 from eddie_floodresilience import hydrological_and_hydrodynamic_pipeline
 from eddie_floodresilience.hydrological_and_hydrodynamic_pipeline import MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import get_hydrograph_csv
-from eddie_floodresilience.package_files import package_path
+from eddie_floodresilience.package_files import package_path, static_files_directory
 
 log = logging.getLogger(__name__)
+
+# The directory that EDDIE core serves static files from, which it takes relative to the directory a process runs from.
+CORE_STATIC_FILES_DIRECTORY = pathlib.Path("./src/static/geo")
 
 
 class DepthTimePlot(NamedTuple):
@@ -111,10 +115,35 @@ def catchment_wkt_in_wgs84(aoi_boundary: list[float]) -> str:
     return area.to_crs(4326).geometry.iloc[0].wkt
 
 
+@app.task(base=OnFailureStateTask)
+def add_static_files_to_geoserver() -> None:
+    """
+    Task to serve this plugin's static files (vector files, rasters and styles) in GeoServer.
+
+    EDDIE core serves static files at the end of `add_base_data_to_db`, but only from `./src/static/geo` relative to
+    the directory its process runs from. That is this plugin's directory only when the worker runs from the root of
+    this repository, so the plugin serves its own directory here, wherever the worker runs from.
+    If core's directory is the same one, core has already served the files, so they are not served again.
+    The files are copied into the database and GeoServer, so this is slow, and is safe to repeat.
+    """
+    directory = static_files_directory()
+    if directory.resolve() == CORE_STATIC_FILES_DIRECTORY.resolve():
+        log.info(f"Static files in '{directory}' are already served by EDDIE core, so they are not served again.")
+        return
+    if not directory.is_dir():
+        log.warning(f"Directory '{directory}' does not exist, so there are no static files to serve.")
+        return
+    log.info(f"Serving static files in '{directory}'.")
+    engine = setup_environment.get_database()
+    with engine.connect() as conn:
+        data_to_db.serve_static_files(conn, directory)
+
+
 @signals.worker_ready.connect
 def on_startup(sender: Consumer, **_kwargs: None) -> None:  # pylint: disable=missing-param-doc
     """
-    Start fetching the base data for the areas that this plugin models, as soon as the Celery worker is ready.
+    Start fetching the base data for the areas that this plugin models, and serving its static files, as soon as the
+    Celery worker is ready.
     Without this the data is fetched when the first model runs, which makes that run slow, and GeoServer has no
     workspaces to show until then. EDDIE core's task skips what is already in the database, so repeating this on every
     worker start is cheap.
@@ -136,8 +165,11 @@ def on_startup(sender: Consumer, **_kwargs: None) -> None:  # pylint: disable=mi
         )
         for aoi_boundary in (MATAURA_AOI_BOUNDARY, WHIRINAKI_AOI_BOUNDARY)
     ]
-    log.info(f"Worker ready: sending {len(base_data_tasks)} tasks, one after the other, to add the base data.")
-    chain(*base_data_tasks).apply_async()
+    # Last, because it creates the same workspaces and data stores as the tasks before it
+    static_files_task = sender.app.signature(add_static_files_to_geoserver.name, immutable=True)
+    all_tasks = [*base_data_tasks, static_files_task]
+    log.info(f"Worker ready: sending {len(all_tasks)} tasks, one after the other, to add the base and static data.")
+    chain(*all_tasks).apply_async()
 
 
 @app.task(base=OnFailureStateTask)
