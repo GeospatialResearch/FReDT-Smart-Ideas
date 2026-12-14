@@ -1196,9 +1196,9 @@ class StreamHydraulicsGenerator():
         hydraulic_radius = cross_sectional_area / wetted_perimeter  # R = A / P
 
         # Calculate bankfull discharge
-        streams_manning_calc = 1 / streams_manning
-        hydraulic_radius_calc = hydraulic_radius ** (2 / 3)
-        bankfull_discharge = streams_manning_calc * cross_sectional_area * hydraulic_radius_calc * np.sqrt(streams_slope)
+        streams_manning_cal = 1 / streams_manning
+        hydraulic_radius_cal = hydraulic_radius ** (2 / 3)
+        bankfull_discharge = streams_manning_cal * cross_sectional_area * hydraulic_radius_cal * np.sqrt(streams_slope)
 
         return bankfull_discharge
 
