@@ -112,8 +112,8 @@ def create_hydrological_and_hydrodynamic_model_whirinaki_1999(location_geojson: 
         The resultant flood model output ID.
     """
     landcover_scenario_gdf = read_location_geojson(location_geojson)
-    flood_model_output_id = hydrological_and_hydrodynamic_pipeline.whirinaki(
-        nature_scenario_gdf=landcover_scenario_gdf
+    flood_model_output_id = hydrological_and_hydrodynamic_pipeline.run_simulation(
+        'whirinaki', nature_scenario_gdf=landcover_scenario_gdf
     )
     return flood_model_output_id
 
@@ -134,8 +134,8 @@ def create_hydrological_and_hydrodynamic_model_mataura_2020(location_geojson: di
         The resultant flood model output ID.
     """
     landcover_scenario_gdf = read_location_geojson(location_geojson)
-    flood_model_output_id = hydrological_and_hydrodynamic_pipeline.mataura(
-        nature_scenario_gdf=landcover_scenario_gdf
+    flood_model_output_id = hydrological_and_hydrodynamic_pipeline.run_simulation(
+        'mataura', nature_scenario_gdf=landcover_scenario_gdf
     )
     return flood_model_output_id
 
