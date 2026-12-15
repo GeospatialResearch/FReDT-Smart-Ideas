@@ -38,15 +38,9 @@ ARG EDDIE_VERSION=0.0.0+unknown
 ENV SETUPTOOLS_SCM_PRETEND_VERSION_FOR_EDDIE=${EDDIE_VERSION}
 
 COPY lib/ lib
-RUN pip install lib/eddie
-
-# Install this plugin, so that EDDIE core can find it through its "eddie.plugins" entry point.
-# --no-deps: dependencies come from environment.yml, and the core was installed from lib/eddie above.
-COPY pyproject.toml README.md LICENSE ./
-COPY src src/
-RUN pip install --no-deps .
 
 RUN <<EOF
+    pip install lib/eddie
     # Export conda environment
     echo "Check GeoFabrics is installed to test environment"
     python -c "import geofabrics"
@@ -121,10 +115,15 @@ RUN julia -e 'using Pkg; Pkg.update(); Pkg.add(name="Wflow", version="1.0.4")'
 # Copy python virtual environment from build layer
 COPY --chown=root:root --chmod=655 --from=build /venv /venv
 
-# download whitebox binaries
+# Install this plugin so the core finds it through its "eddie.plugins" entry point.
+# Here, not in the build stage, so a code change doesn't repack the whole environment.
+COPY pyproject.toml README.md LICENSE ./
+COPY src/eddie_floodresilience src/eddie_floodresilience/
 RUN <<EOF
   set -ex
   source /venv/bin/activate
+  pip install --no-deps --no-cache-dir .
+  # download whitebox binaries
   python -c "from whitebox.whitebox_tools import WhiteboxTools; wbt = WhiteboxTools()"
 EOF
 
