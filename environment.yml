@@ -53,6 +53,8 @@ dependencies:
   - rioxarray==0.19.0
   - scrapy==2.11.1
   - twisted==22.10.0
+  # scrapy 2.11.1 imports w3lib.url._safe_chars, which w3lib removed in 2.5.0, so a newer w3lib breaks `import scrapy`
+  - w3lib==2.4.1
   - whitebox==2.3.6
   - whitebox_tools==2.4.0
   - sqlalchemy==2.0.48
