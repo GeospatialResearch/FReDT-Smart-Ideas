@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 import geopandas as gpd
 
-from src.eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
+from eddie_floodresilience.solutions.nature.landcover import LandcoverClassDataset
 
 log = logging.getLogger(__name__)
 

@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from scipy.interpolate import interp1d
 
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall.rainfall_enum import HyetoMethod
 
 
 def get_transposed_data(rain_depth_in_catchment: pd.DataFrame) -> pd.DataFrame:

@@ -24,8 +24,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from src.eddie_floodresilience.config import EnvVariable
-from src.eddie_floodresilience.flood_model.serve_model import convert_nc_to_gtiff
+from eddie_floodresilience.config import EnvVariable
+from eddie_floodresilience.flood_model.serve_model import convert_nc_to_gtiff
 from .bgflood_parameters_generator import BGFloodParametersGenerator
 from .bgflood_precipitation import BGFloodPrecipitationGenerator, BGFloodPrecipitationFloodModelGenerator
 from ..flood_model_parameters_generator import FloodType

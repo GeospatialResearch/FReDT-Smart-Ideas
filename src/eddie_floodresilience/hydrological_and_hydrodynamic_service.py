@@ -20,6 +20,7 @@
 import json
 from abc import ABC
 from enum import StrEnum
+from pathlib import Path
 from typing import Callable
 from urllib.parse import urlencode
 
@@ -27,9 +28,10 @@ from celery import Task
 from pywps import ComplexInput, ComplexOutput, Format, LiteralInput, Process, WPSRequest
 from pywps.response.execute import ExecuteResponse
 
-from src.eddie_floodresilience import tasks
-from src.eddie_floodresilience.config import EnvVariable as EnvVar
-from src.eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
+from eddie_floodresilience import tasks
+from eddie_floodresilience.config import EnvVariable as EnvVar, backend_public_url, geoserver_public_url
+from eddie_floodresilience.package_files import package_path
+from eddie_floodresilience.solutions.nature.landcover import LandCoverColorMapping, LandcoverClassDataset
 
 
 class InputType(StrEnum):
@@ -55,6 +57,12 @@ class PredefinedScenario(Process, ABC):
     """Abstract base class for a Process for a scenario. Children of this provide the specific task to run."""
 
     _LAND_COVER_COLOR_MAPPINGS = LandCoverColorMapping(LandcoverClassDataset.LCDB)
+
+    # A cached scenario is only reused when the process, its parameters and its area match exactly: these processes
+    # model fixed catchments, so a result for one area is not assumed to be valid for another.
+    # Reusing a cached result for a larger area to answer a contained one is a scientific claim, so it can be enabled
+    # later by setting this to True, see "Opting into spatial containment caching" in the "Writing a plugin" wiki page.
+    supports_spatial_containment = False
 
     def __init__(self, title: str, identifier: str, task: Callable, input_type: InputType) -> None:
         """
@@ -179,6 +187,9 @@ def handler_for_task(task: Task, color_mapping: LandCoverColorMapping, input_typ
         Callable
             The WPS handler function.
         """
+        # Fail at once if nothing can run the tasks below, instead of waiting for a worker that is not there
+        tasks.ensure_workers_active()
+
         match input_type:
             case InputType.BASELINE:
                 # Inputs can be ignored in a baseline
@@ -195,19 +206,19 @@ def handler_for_task(task: Task, color_mapping: LandCoverColorMapping, input_typ
                 # Remove the unique id property, it is not needed and interferes with caching.
                 location_geojson.pop("id", None)
 
-        # Check if scenario is already cached
-        cache_dict = {
-            "task": task.name,
-            "location_geojson": location_geojson,
-        }
-        check_cache_task = tasks.check_cache.delay(cache_dict)
+        # Check if scenario is already cached.
+        # EDDIE core renames each process to "<plugin>.<identifier>" before it builds the WPS service, and clients must
+        # use that name to run the process, so the request identifier is the namespaced process_id used by the cache.
+        process_id = request.identifier
+        cache_parameters = {"location_geojson": location_geojson}
+        check_cache_task = tasks.check_cache.delay(process_id, cache_parameters)
         scenario_id = check_cache_task.get()
 
         # Run the task callback if its needed
         if scenario_id is None:
             modelling_task = task.delay(location_geojson)
             scenario_id = modelling_task.get()
-            tasks.cache_results.delay(scenario_id, cache_dict)
+            tasks.cache_results.delay(scenario_id, process_id, cache_parameters)
 
         is_baseline = input_type == InputType.BASELINE
         scenario_name = "Baseline" if is_baseline else str(scenario_id)
@@ -327,7 +338,7 @@ def building_flood_status_catalog(scenario_id: int, scenario_name: str) -> dict:
     """
     dataset_name = f"Building Flood Status - {scenario_name}"
     gs_building_workspace = f"{EnvVar.POSTGRES_DB}-buildings"
-    gs_building_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_building_workspace}/ows"
+    gs_building_url = f"{geoserver_public_url()}/geoserver/{gs_building_workspace}/ows"
 
     flooded_color = "darkred"
     non_flooded_color = "darkgreen"
@@ -458,12 +469,11 @@ def _wms_depth_catalog(
     dict
         The TerriaJS catalog item JSON for the WMS Rster layer.
     """
-    gs_service_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{workspace_name}/ows"
+    gs_service_url = f"{geoserver_public_url()}/geoserver/{workspace_name}/ows"
     fully_qualified_layer = f"{workspace_name}:{layer_name}"
-    # Open and read HTML/mustache template file for infobox
-    with open("./src/eddie_floodresilience/flood_model/templates/flood_depth_infobox.mustache",
-              encoding="utf-8") as file:
-        flood_depth_infobox_template = file.read()
+    # Read the HTML/mustache template file for infobox
+    flood_depth_infobox_path = package_path(Path("flood_model/templates/flood_depth_infobox.mustache"))
+    flood_depth_infobox_template = flood_depth_infobox_path.read_text(encoding="utf-8")
     # Parameters for the Geoserver GetLegendGraphic request
     legend_url_params = {
         "service": "WMS",
@@ -519,7 +529,7 @@ def catchment_boundary_catalog(scenario_id: int, scenario_name: str) -> dict:
     """
     dataset_name = f"Catchment Boundary - {scenario_name}"
     gs_building_workspace = f"{EnvVar.POSTGRES_DB}-intermediate-wflow"
-    gs_building_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_building_workspace}/ows"
+    gs_building_url = f"{geoserver_public_url()}/geoserver/{gs_building_workspace}/ows"
 
     return {
         "type": "wfs",
@@ -565,7 +575,7 @@ def landcover_catalog(scenario_id: int, scenario_name: str, color_mapping: LandC
         The TerriaJS catalog item JSON for the landcover layer.
     """
     gs_intermediate_workspace = f"{EnvVar.POSTGRES_DB}-intermediate-wflow"
-    gs_landcover_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_intermediate_workspace}/ows"
+    gs_landcover_url = f"{geoserver_public_url()}/geoserver/{gs_intermediate_workspace}/ows"
     layer_name = f"{gs_intermediate_workspace}:lcdb_mauri_view"
 
     landcover_color_styles = [
@@ -659,16 +669,15 @@ def hydrograph_injection_point_catalog(scenario_id: int, scenario_name: str) -> 
         The TerriaJS catalog item JSON for the building flood status layer.
     """
     gs_flood_inputs_workspace = f"{EnvVar.POSTGRES_DB}-flood-model-inputs"
-    gs_flood_inputs_url = f"{EnvVar.GEOSERVER_HOST}:{EnvVar.GEOSERVER_PORT}/geoserver/{gs_flood_inputs_workspace}/ows"
+    gs_flood_inputs_url = f"{geoserver_public_url()}/geoserver/{gs_flood_inputs_workspace}/ows"
 
-    # Open and read HTML template for plot in infobox for TerriaJS
-    with open("./src/eddie_floodresilience/flood_model/templates/plot_infobox_template.html",
-              encoding="utf-8") as file:
-        plot_infobox_template = file.read()
+    # Read the HTML template for plot in infobox for TerriaJS
+    plot_infobox_path = package_path(Path("flood_model/templates/plot_infobox_template.html"))
+    plot_infobox_template = plot_infobox_path.read_text(encoding="utf-8")
 
     # Fill in plot template vars. Some parts are double escaped so they can be used as moustache templates in TerriaJS.
     plot_title = f"Hydrograph — Injection Point {{{{FID}}}} ({scenario_name})"
-    csv_src = f"{EnvVar.BACKEND_URL}/hydrographs/scenarios/{scenario_id}/features/{{{{FID}}}}"
+    csv_src = f"{backend_public_url()}/hydrographs/scenarios/{scenario_id}/features/{{{{FID}}}}"
     plot_infobox_template = plot_infobox_template.format(
         plot_title=plot_title,
         csv_src=csv_src,

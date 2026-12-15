@@ -24,8 +24,10 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.sql import text
 import xarray
 
-from src.eddie_floodresilience.flood_model.serve_model import create_building_database_views_if_not_exists
-from src.eddie_floodresilience.raster import polygonize_raster
+from eddie.digitaltwin.tables import create_table
+from eddie_floodresilience.flood_model.serve_model import create_building_database_views_if_not_exists
+from eddie_floodresilience.raster import polygonize_raster
+from eddie_floodresilience.tables import BuildingFloodStatus
 
 
 def store_flooded_buildings_in_database(conn: Connection, buildings: pd.DataFrame, flood_model_id: int) -> None:
@@ -43,10 +45,13 @@ def store_flooded_buildings_in_database(conn: Connection, buildings: pd.DataFram
     """
     # Associate the building flood status dataframe with the current model id
     buildings["flood_model_id"] = flood_model_id
+    # Create the table from the model first, so that building_outline_id is an integer like nz_building_outlines.
+    # Left to pandas, the column type is inferred from the data and the view's join can fail (bigint = text).
+    create_table(conn, BuildingFloodStatus)
     # Append the dataframe to the database
     buildings.to_sql("building_flood_status", conn, if_exists="append", index=True)
     # Create geoserver endpoints for database views if they do not already exist
-    create_building_database_views_if_not_exists(conn)
+    create_building_database_views_if_not_exists()
 
 
 def find_flooded_buildings(conn: Connection,
@@ -102,6 +107,11 @@ def categorise_buildings_as_flooded(building_polygons: gpd.GeoDataFrame,
     gpd.GeoDataFrame
         A copy of building_polygons with an additional boolean attribute "is_flooded"
     """
+    # Buildings are stored in the working CRS, which is not necessarily the CRS of the flood model output.
+    # A join across two CRSs finds no intersections, so bring the flood polygons into the buildings' CRS.
+    crs_known = building_polygons.crs is not None and flood_polygons.crs is not None
+    if crs_known and not building_polygons.crs.equals(flood_polygons.crs):
+        flood_polygons = flood_polygons.to_crs(building_polygons.crs)
     # Create a joined GeoDataFrame with each building, and any flood polygons they intersect
     building_status = gpd.sjoin(left_df=building_polygons, right_df=flood_polygons, how="left",
                                 predicate="intersects")
@@ -134,11 +144,19 @@ def retrieve_building_outlines(conn: Connection, area_of_interest: gpd.GeoDataFr
     # Get the area of interest polygon in well known text format for database querying
     aoi_wkt = area_of_interest["geometry"][0].wkt
     crs = area_of_interest.crs.to_epsg()
-    # Construct the query to find buildings within the area of interest
+    # Construct the query to find buildings within the area of interest.
+    # The table is in the working CRS set by EDDIE core, so the area is transformed into the table's own SRID.
+    # Comparing it untransformed matches nothing when the two differ.
     command_text = """
                    SELECT building_outline_id, geometry
                    FROM nz_building_outlines
-                   WHERE ST_INTERSECTS(nz_building_outlines.geometry, ST_GeomFromText(:aoi_wkt, :crs)); \
+                   WHERE ST_INTERSECTS(
+                                 nz_building_outlines.geometry,
+                                 ST_Transform(
+                                         ST_GeomFromText(:aoi_wkt, :crs),
+                                         Find_SRID('public', 'nz_building_outlines', 'geometry')
+                                 )
+                         ); \
                    """
     query = text(command_text).bindparams(
         aoi_wkt=str(aoi_wkt),

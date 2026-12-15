@@ -26,7 +26,7 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Polygon
 
-from src.eddie_floodresilience.flood_model.flood_model_tide_generator import TidalDataGenerator
+from eddie_floodresilience.flood_model.flood_model_tide_generator import TidalDataGenerator
 
 
 class FloodType(StrEnum):

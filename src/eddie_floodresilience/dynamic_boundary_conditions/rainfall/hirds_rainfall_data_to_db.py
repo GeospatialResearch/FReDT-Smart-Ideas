@@ -25,7 +25,7 @@ import pandas as pd
 from sqlalchemy.engine import Connection
 
 from eddie.digitaltwin import tables
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall import rainfall_data_from_hirds
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall import rainfall_data_from_hirds
 
 log = logging.getLogger(__name__)
 

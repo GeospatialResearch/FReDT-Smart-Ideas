@@ -29,7 +29,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.sql import text
 
 from eddie.digitaltwin import tables
-from eddie.digitaltwin.utils import get_nz_boundary
+from eddie.digitaltwin.nz_providers import get_nz_boundary
 
 log = logging.getLogger(__name__)
 

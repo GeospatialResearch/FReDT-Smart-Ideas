@@ -30,8 +30,8 @@ import pyproj
 from sqlalchemy.engine import Connection
 import xarray as xr
 
-from src.eddie_floodresilience.dynamic_boundary_conditions.river import align_rec_osm
-from src.eddie_floodresilience.flood_model import process_hydro_dem
+from eddie_floodresilience.dynamic_boundary_conditions.river import align_rec_osm
+from eddie_floodresilience.flood_model import process_hydro_dem
 
 log = logging.getLogger(__name__)
 

@@ -54,6 +54,11 @@ jobs:
           # Deps pinned in environment.yml; --only-binary blocks downloaded sdists (pip still builds this project)
           python -m pip install --no-deps --only-binary=:all: lib/eddie
 
+      - name: Install this plugin
+        run: |
+          # --no-deps: dependencies come from environment.yml, and the eddie core was installed from lib/eddie above.
+          pip install --no-deps -e .
+
       - name: Run lint with pylint
         run: |
           pylint src
@@ -87,6 +92,11 @@ jobs:
       - name: Install Eddie library
         run: |
           python -m pip install --no-deps --only-binary=:all: lib/eddie
+
+      - name: Install this plugin
+        run: |
+          # --no-deps: dependencies come from environment.yml, and the eddie core was installed from lib/eddie above.
+          pip install --no-deps -e .
 
       - name: Create .env file with API keys
         env:

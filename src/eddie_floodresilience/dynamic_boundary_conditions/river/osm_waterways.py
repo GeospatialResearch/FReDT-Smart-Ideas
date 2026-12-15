@@ -23,7 +23,7 @@ from OSMPythonTools.cachingStrategy import CachingStrategy, JSON
 from OSMPythonTools.overpass import Overpass, overpassQueryBuilder
 import geopandas as gpd
 
-from src.eddie_floodresilience import config
+from eddie_floodresilience import config
 
 log = logging.getLogger(__name__)
 

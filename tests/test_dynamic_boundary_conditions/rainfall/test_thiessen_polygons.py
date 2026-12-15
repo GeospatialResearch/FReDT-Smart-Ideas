@@ -19,7 +19,7 @@ import unittest
 
 import geopandas as gpd
 
-from src.eddie_floodresilience.dynamic_boundary_conditions.rainfall import thiessen_polygons
+from eddie_floodresilience.dynamic_boundary_conditions.rainfall import thiessen_polygons
 from eddie.config import EnvVariable
 
 
