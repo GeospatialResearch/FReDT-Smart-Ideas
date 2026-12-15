@@ -398,6 +398,10 @@ class TerrainAttributesGenerator():
             Value of depth. Default is 1
         """
         log.info("Converting roughness to Manning's n.")
+
+        # Keep only physically valid roughness (0 < z0 < h); everything else -> NaN
+        roughness = roughness.where((roughness > 0) & (roughness < h))
+
         # Convert roughness length to Manning's n
         ratio_h_roughness = h / roughness
         numerator = 0.41 * (h ** (1 / 6)) * (ratio_h_roughness - 1)
@@ -527,8 +531,8 @@ class StreamTopologyGenerator():
             how='left'
         )
 
-        # Convert from km2 to m2
-        streams['upstream_area'] = streams['upstream_area'] * 1e6
+        # Convert from m2 to km2
+        streams['upstream_area'] = streams['upstream_area'] / 1e6
 
         # Rename columns
         streams_rename = streams.rename(
@@ -680,6 +684,11 @@ class StreamHydraulicsGenerator():
 
         # Set up river path
         river_path = self.hydromt_path / f"river_data/{self.river_name}/{self.river_name}.json"
+
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
         # Get river information
         with open(river_path, "r", encoding="utf-8") as f:
             river_information = json.load(f)['setup_rivers']
@@ -1160,7 +1169,8 @@ class StreamHydraulicsGenerator():
         streams_manning: pd.Series
     ) -> pd.Series:
         """
-        Generate calculation method of streams' bankfull discharge
+        Generate calculation method of streams' bankfull discharge.
+        According to the formula: Q = (1/n) * A * R^(2/3) * S^(1/2)
 
         Parameters
         ----------
@@ -1177,18 +1187,18 @@ class StreamHydraulicsGenerator():
             Stream's bankfull discharge values
         """
         # Calculate cross-sectional area (rectangular)
-        cross_sectional_area = streams_bankfull_width * self.streams_bankfull_stage
+        cross_sectional_area = streams_bankfull_width * self.streams_bankfull_stage  # A = W * h (rectangle)
 
         # Calculate wetted perimeter
-        wetted_perimeter = streams_bankfull_width + 2 * self.streams_bankfull_stage
+        wetted_perimeter = streams_bankfull_width + 2 * self.streams_bankfull_stage  # P = W + 2h
 
         # Calculate hydraulic radius
-        hydraulic_radius = cross_sectional_area / wetted_perimeter
+        hydraulic_radius = cross_sectional_area / wetted_perimeter  # R = A / P
 
         # Calculate bankfull discharge
-        streams_manning_calc = 1 / streams_manning
-        hydraulic_radius_calc = hydraulic_radius ** (2 / 3)
-        bankfull_discharge = streams_manning_calc * wetted_perimeter * hydraulic_radius_calc * np.sqrt(streams_slope)
+        streams_manning_cal = 1 / streams_manning
+        hydraulic_radius_cal = hydraulic_radius ** (2 / 3)
+        bankfull_discharge = streams_manning_cal * cross_sectional_area * hydraulic_radius_cal * np.sqrt(streams_slope)
 
         return bankfull_discharge
 
@@ -1210,7 +1220,7 @@ class StreamHydraulicsGenerator():
         # Read stream bankfull width shapefile
         streams_bankfull_width = gpd.read_file(stream_path_bankfull_width).bankfull_w
         streams_manning = gpd.read_file(stream_path_manning).manning
-        streams_slope = gpd.read_file(stream_path_slope).slope
+        streams_slope = gpd.read_file(stream_path_slope).slope / 100  # percent to m/m
 
         # Generate stream bankfull discharge
         streams_bankfull_discharge = self.bankfull_discharge_calculation(

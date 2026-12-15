@@ -70,14 +70,14 @@ class PrecipitationGenerator:
 
     def extract_precipitation_within_time(self) -> xr.Dataset:
         """
-        Extract precipitation within given time
+        Extract precipitation within given time from forcing data
 
         Returns
         -------
         precipitation_subset : xr.Dataset
             Precipitation data within given time
         """
-        log.info("Extracting precipitation data")
+        log.info("Extracting precipitation data from forcing data")
 
         # Extract time information (month and year) from start_time.
         # This is just within a month.
@@ -86,12 +86,20 @@ class PrecipitationGenerator:
         given_year = self.start_time.year
         given_month = f"{self.start_time.month:02d}"  # Ex: 01, 02, etc.
 
-        # Set up path to precipitation file
-        precipitation_name = f"precipitation_nz_{given_year}{given_month}.nc"
-        precipitation_given_time_path = self.precipitation_path / precipitation_name
+        # Set up path to forcing file
+        forcing_name = f"era5_hourly_{given_year}{given_month}.nc"
+        forcing_given_time_path = self.precipitation_path / forcing_name
 
-        # Read the precipitation file that contains given time
-        with xr.open_dataset(precipitation_given_time_path) as precipitation_given_time:
+        # Read the forcing file that contains given time
+        with xr.open_dataset(forcing_given_time_path) as forcing_given_time:
+            # Extract only precipitation and rename it to match the old format
+            precipitation_given_time = forcing_given_time[["precip"]].rename(
+                {"precip": "pr"}
+            ).drop_vars(["crs", "height"], errors="ignore")
+
+            # Convert from mm/h (forcing) to kg m-2 s-1 (old format)
+            precipitation_given_time["pr"] = precipitation_given_time["pr"] / 3600
+
             # Extract precipitation within time
             precipitation_subset = precipitation_given_time.sel(
                 time=slice(self.start_time, self.end_time + timedelta(hours=1))

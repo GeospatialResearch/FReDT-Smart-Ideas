@@ -192,7 +192,7 @@ class WflowBuildGenerator:
                 }
             else:
                 forcing_folder = r"hydrological_process/wflow_test_full/era5_hourly_new_*.nc"
-                forcing_path = self.scenario_and_id_folder / forcing_folder
+                forcing_path = self.scenario_and_id_folder.parent / "original_scenario" / forcing_folder
 
                 # Generate configuration section
                 config = {
@@ -332,6 +332,10 @@ class WflowBuildGenerator:
         # Set up river path
         river_path = self.hydromt_path / "river_data" / self.river_name / f"{self.river_name}.json"
 
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
         # Get river information
         with open(river_path, "r", encoding="utf-8") as f:
             river_information = json.load(f)['setup_rivers']
@@ -349,7 +353,7 @@ class WflowBuildGenerator:
                 "smooth_len": self.resolution * 5,
                 "river_routing": "kinematic_wave",
                 "output_names": {
-                    "river_location__mask": "wflow_river",
+                    "river_location__mask": "river_mask",
                     "river__length": "wflow_riverlength",
                     "river__width": "wflow_riverwidth",
                     "river_bank_water__depth": "RiverDepth",
@@ -551,6 +555,12 @@ class WflowBuildGenerator:
         """
         # Read Json file to collect some site information
         river_path = self.hydromt_path / f"river_data/{self.river_name}/{self.river_name}.json"
+
+        # If the specific river file does not exist, use the general river file path
+        if not river_path.exists():
+            river_path = self.hydromt_path / "general_rivers.json"
+
+        # Get river information
         with open(river_path, "r", encoding="utf-8") as f:
             site = json.load(f)['setup_constant_pars']
 

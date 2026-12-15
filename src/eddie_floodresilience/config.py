@@ -43,7 +43,8 @@ class EnvVariable(EnvVarBase):  # pylint: disable=too-few-public-methods
         pathlib.Path(EnvVarBase._get_env_variable("HYDRO_COMBINATION_PATH")) / "otautau"
     ).resolve()
     HYDROMT_PATH = pathlib.Path(EnvVarBase._get_env_variable("HYDROMT_PATH")).resolve()
-    PRECIPITATION_PATH = pathlib.Path(EnvVarBase._get_env_variable("PRECIPITATION_PATH")).resolve()
+
+    FORCING_PATH = pathlib.Path(EnvVarBase._get_env_variable("FORCING_PATH")).resolve()
 
     IS_GEOSERVER_ACTIVE = EnvVarBase._get_bool_env_variable("IS_GEOSERVER_ACTIVE", True)
 
