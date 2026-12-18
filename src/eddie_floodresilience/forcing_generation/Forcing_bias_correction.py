@@ -1,21 +1,17 @@
-# -*- coding: utf-8 -*-
-"""
-Created on Tue Dec 15 20:51:09 2026
-
-@author: mng42
-"""
-
 """
 barra_bias_correction_pipeline.py
 =================================
 
-One script for the whole BARRA-R2 rainfall correction workflow
-(first set up for Mataura). It replaces these separate scripts:
+One script for the whole BARRA-R2 rainfall correction workflow, for any
+catchment. Add a block to CATCHMENTS and pick it with CATCHMENT = "...".
+Gauge data always come in the same two files (see SETTINGS), made with
+prepare_gauge_inputs.py. It replaces these separate scripts:
 
     Cut_Barra_to_mataura_001.py                      -> STEP 1
     filter_out_gauges_that_have_no_values.py         -> STEP 2
+    convert_nztm_coordinates_to_4326.py              -> prepare_gauge_inputs.py
     Mataura_gauge_filter_with_pixel_selection_002.py -> STEP 2
-    using_xclim_to_correct_bias_001.py               -> STEP 3
+    using_xclim_to_correct_bias_001/002.py           -> STEP 3
     HIRDS_005.py                                     -> STEP 4 and STEP 5
 
 The steps
@@ -27,7 +23,8 @@ STEP 1  Download BARRA-R2 for the box (6 variables, one file per month)
         Times are floored to the hour; precip is converted to mm/h.
 
 STEP 2  Pick the rain gauges.
-        - read the gauge CSV (NZ local time -> UTC)
+        - read the standard gauge files: RAIN_CSV (time + one column per
+          gauge, NZ local time -> UTC) and GAUGES_CSV (name, lon, lat)
         - drop gauges with no data in the period, and any you exclude
         - keep only gauges in the shapefile and inside the box
         - keep ONE gauge per BARRA pixel (the one closest to the pixel centre)
@@ -90,16 +87,67 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+# Install xsdba and pykrige before this
+import xsdba
+from pykrige.ok import OrdinaryKriging
+
 
 # =============================================================================
 # SETTINGS - edit these
 # =============================================================================
 
-WORK_DIR = r"D:\Rainfall_example\Mataura"   # all outputs go here
-START, END = "2018-01", "2020-05"                         # months, both included
+CATCHMENT = "Selwyn"               # one of the names in CATCHMENTS
 
-# Box (degrees). Same box as Cut_Barra_to_mataura_001.py
-LON_MIN, LAT_MIN, LON_MAX, LAT_MAX = 166.20862, -47.53261, 171.33578, -44.70480
+# ---------------------------------------------------------------------------
+# Every catchment uses the SAME two input files (make them with
+# prepare_gauge_inputs.py, or by hand):
+#
+#   RAIN_CSV     first column = time (NZ local time, e.g. 01/01/2018 13:00),
+#                other columns = one per gauge, rain in mm per hour.
+#                    Time,Gauge A,Gauge B,...
+#   GAUGES_CSV   one row per gauge, lon/lat in degrees (WGS84):
+#                    name,lon,lat
+#                names must match the RAIN_CSV column names.
+#
+#   WORK_DIR        all outputs go here
+#   START, END      months, both included (EQM is trained on this period)
+#   BOX             (lon_min, lat_min, lon_max, lat_max) in degrees, or None:
+#                   None -> extent of BOX_FROM_FILE if given and it exists
+#                   (keeps the grid of an old forcing file), otherwise the
+#                   gauge locations + BOX_MARGIN degrees
+#   EXCLUDE_GAUGES  gauges to leave out (e.g. after plot checks)
+# ---------------------------------------------------------------------------
+CATCHMENTS = {
+    "Mataura": dict(
+        WORK_DIR=r"H:\Barra\Mataura\bias_corrected_pipeline",
+        START="2018-01", END="2020-05",
+        BOX=(166.20862, -47.53261, 171.33578, -44.70480),
+        BOX_FROM_FILE=None,
+        RAIN_CSV=r"H:\Barra\Mataura\gauges\rain.csv",
+        GAUGES_CSV=r"H:\Barra\Mataura\gauges\gauges.csv",
+        EXCLUDE_GAUGES=["Scotts Gap at Scotts Gap"],
+    ),
+    "Whirinaki": dict(
+        WORK_DIR=r"H:\Barra\Whirinaki\bias_corrected_pipeline",
+        START="1997-01", END="1999-03",
+        BOX=None,
+        BOX_FROM_FILE=r"H:\Barra\Whirinaki\All_forcings\precipitation_nz_199701.nc",
+        RAIN_CSV=r"H:\Barra\Whirinaki\gauges\rain.csv",
+        GAUGES_CSV=r"H:\Barra\Whirinaki\gauges\gauges.csv",
+        EXCLUDE_GAUGES=[],
+    ),
+    "Selwyn": dict(
+        WORK_DIR=r"H:\Barra\Selwyn\bias_corrected_pipeline",
+        START="2018-01", END="2020-01",
+        BOX=(171.00, -44.30, 173.20, -42.60),
+        BOX_FROM_FILE=None,
+        RAIN_CSV=r"H:\Barra\Selwyn\gauges\rain.csv",
+        GAUGES_CSV=r"H:\Barra\Selwyn\gauges\gauges.csv",
+        EXCLUDE_GAUGES=[],
+    ),
+}
+BOX_MARGIN = 0.5                   # degrees around the gauges if no box is given
+OBS_TIMEZONE = "Pacific/Auckland"  # gauge times are NZ local time
 
 # Where BARRA-R2 comes from (STEP 1):
 #   "download_clip" - read ONLY the box from NCI THREDDS (OPeNDAP). Small, fast.
@@ -108,15 +156,6 @@ LON_MIN, LAT_MIN, LON_MAX, LAT_MAX = 166.20862, -47.53261, 171.33578, -44.70480
 #   "local"         - use raw files you already have in LOCAL_BARRA_DIRS.
 BARRA_SOURCE = "download_clip"
 LOCAL_BARRA_DIRS = [r"H:\Barra"]  # only used when BARRA_SOURCE = "local"
-
-# Gauges
-RAIN_CSV = r"H:\Julia\mataura_folder_002\Observed_data\Mataura\rainfall data\rainfall_data_002.csv"
-TIME_COLUMN = "Time"              # NZ local time, day first
-OBS_TIMEZONE = "Pacific/Auckland"
-GAUGE_FILE = (r"H:\Julia\mataura_folder_002\Observed_data\Mataura"
-              r"\mataura_rainfall_stations_with_full_values_002.shp")
-GAUGE_NAME_COLUMN = "Site"        # must match the CSV column names
-EXCLUDE_GAUGES = ["Scotts Gap at Scotts Gap"]   # removed after plot checks
 
 # Time matching: a gauge value at UTC time T is compared with the BARRA hour
 # that starts at T (same as your +30 min shift onto BARRA's hh:30 stamps).
@@ -134,6 +173,18 @@ HIRDS_ARI = 2                     # years; 2-yr ARI ~ median annual maximum
 HIRDS_CRS = "EPSG:27200"          # NZMG, as in HIRDS_005.py
 
 OVERWRITE = False                 # True = redo every step
+
+# Make the chosen catchment's settings the active ones
+_cfg = CATCHMENTS[CATCHMENT]
+WORK_DIR       = _cfg["WORK_DIR"]
+START          = _cfg["START"]
+END            = _cfg["END"]
+BOX            = _cfg["BOX"]
+BOX_FROM_FILE  = _cfg["BOX_FROM_FILE"]
+RAIN_CSV       = _cfg["RAIN_CSV"]
+GAUGES_CSV     = _cfg["GAUGES_CSV"]
+EXCLUDE_GAUGES = _cfg["EXCLUDE_GAUGES"]
+LON_MIN = LAT_MIN = LON_MAX = LAT_MAX = None   # set by resolve_box() in main()
 
 
 # =============================================================================
@@ -340,79 +391,129 @@ def load_barra(paths):
 # STEP 2 - gauges
 # =============================================================================
 
-def read_observations(times):
+def clean_name(name):
+    """Remove non-breaking spaces and outer spaces from a gauge name."""
+    return str(name).replace("\xa0", " ").strip()
+
+
+def read_gauge_points():
     """
-    Read the gauge CSV and put it on the BARRA hours (UTC).
-
-    - NZ local time -> UTC (DST-ambiguous hours dropped, as before)
-    - shifted by OBS_SHIFT_HOURS
-    - reindexed to the BARRA hourly times (missing hours = NaN)
-    - gauges with no data, and EXCLUDE_GAUGES, are removed
-
-    Parameters
-    ----------
-    times : pandas.DatetimeIndex  BARRA hourly times (UTC).
+    Read GAUGES_CSV (columns name, lon, lat in WGS84 degrees).
 
     Returns
     -------
-    pandas.DataFrame  index = time (UTC), one column per gauge, mm per hour.
-    """
-    df = pd.read_csv(RAIN_CSV)
-    local = pd.to_datetime(df.pop(TIME_COLUMN), dayfirst=True, errors="coerce")
-    utc = (local.dt.tz_localize(OBS_TIMEZONE, ambiguous="NaT", nonexistent="shift_forward")
-                .dt.tz_convert("UTC").dt.tz_localize(None))
-    df = df.apply(pd.to_numeric, errors="coerce")
-    df.index = utc + pd.Timedelta(hours=OBS_SHIFT_HOURS)
-    df = df[df.index.notna()]
-    df = df[~df.index.duplicated()]
-    df = df.reindex(times)
-
-    no_data = df.columns[df.isna().all()].tolist()
-    df = df.drop(columns=no_data + [g for g in EXCLUDE_GAUGES if g in df.columns])
-    print(f"STEP 2  {len(no_data)} gauges have no data in the period, "
-          f"{len(EXCLUDE_GAUGES)} excluded by hand")
-    return df
-
-
-def select_gauges(obs, lat_grid, lon_grid):
-    """
-    Keep gauges that are in the CSV, in the shapefile and inside the box,
-    then only ONE gauge per BARRA pixel (closest to the pixel centre).
-
-    Returns
-    -------
-    geopandas.GeoDataFrame  with columns name, lon, lat, row, col, dist_deg.
+    geopandas.GeoDataFrame  with columns name, lon, lat, geometry,
+    without the EXCLUDE_GAUGES.
     """
     import geopandas as gpd
 
-    g = gpd.read_file(GAUGE_FILE).to_crs("EPSG:4326")
-    g = g[g[GAUGE_NAME_COLUMN].isin(obs.columns)].copy()
-    g["name"] = g[GAUGE_NAME_COLUMN]
-    g["lon"], g["lat"] = g.geometry.x, g.geometry.y
-    g = g[g.lon.between(LON_MIN, LON_MAX) & g.lat.between(LAT_MIN, LAT_MAX)]
+    g = pd.read_csv(GAUGES_CSV)
+    g.columns = [c.strip().lower() for c in g.columns]
+    missing = {"name", "lon", "lat"} - set(g.columns)
+    if missing:
+        raise ValueError(f"{GAUGES_CSV} needs columns name, lon, lat (missing {missing})")
+    g["name"] = g["name"].map(clean_name)
+    g = g[~g["name"].isin(EXCLUDE_GAUGES)].reset_index(drop=True)
+    return gpd.GeoDataFrame(g[["name", "lon", "lat"]],
+                            geometry=gpd.points_from_xy(g.lon, g.lat), crs="EPSG:4326")
 
+
+def read_rain_csv():
+    """
+    Read RAIN_CSV: first column = NZ local time (day first),
+    other columns = gauges (mm per hour).
+
+    Returns
+    -------
+    pandas.DataFrame  index = UTC time (no time zone), one column per gauge.
+    """
+    df = pd.read_csv(RAIN_CSV)
+    df.columns = [clean_name(c) for c in df.columns]
+    local = pd.to_datetime(df.pop(df.columns[0]), dayfirst=True, errors="coerce")
+    utc = (local.dt.tz_localize(OBS_TIMEZONE, ambiguous="NaT", nonexistent="shift_forward")
+                .dt.tz_convert("UTC").dt.tz_localize(None))   # DST-ambiguous hours -> NaT
+    df = df.apply(pd.to_numeric, errors="coerce")
+    df.index = utc
+    return df
+
+
+def read_observations(names, times):
+    """
+    Put the gauge rain on the BARRA hours (UTC).
+
+    - shifted by OBS_SHIFT_HOURS
+    - each BARRA hour gets the nearest gauge time within 30 min
+      (same as your reindex(method="nearest", tolerance=30min))
+    - gauges not in GAUGES_CSV, or with no data in the period, are dropped
+
+    Parameters
+    ----------
+    names : list of str            gauge names from GAUGES_CSV
+    times : pandas.DatetimeIndex   BARRA hourly times (UTC)
+
+    Returns
+    -------
+    pandas.DataFrame  index = BARRA times, one column per gauge (mm per hour).
+    """
+    df = read_rain_csv()
+    no_coords = [c for c in df.columns if c not in names and c not in EXCLUDE_GAUGES]
+    if no_coords:
+        print(f"STEP 2  in RAIN_CSV but not in GAUGES_CSV, dropped: {no_coords}")
+    df = df[[c for c in df.columns if c in names]]
+    df.index = df.index + pd.Timedelta(hours=OBS_SHIFT_HOURS)
+    df = df[df.index.notna()]
+    df = df[~df.index.duplicated()].sort_index()
+    df = df.reindex(times, method="nearest", tolerance=pd.Timedelta("30min"))
+
+    no_data = df.columns[df.isna().all()].tolist()
+    if no_data:
+        print(f"STEP 2  no data in the period, dropped: {no_data}")
+    return df.drop(columns=no_data)
+
+
+def one_gauge_per_pixel(gauges, lat_grid, lon_grid):
+    """
+    Keep gauges inside the box, then ONE gauge per BARRA pixel
+    (the one closest to the pixel centre).
+
+    Returns
+    -------
+    GeoDataFrame  with extra columns row, col, dist_deg.
+    """
+    inside = gauges.lon.between(LON_MIN, LON_MAX) & gauges.lat.between(LAT_MIN, LAT_MAX)
+    if (~inside).any():
+        print(f"STEP 2  outside the box, dropped (enlarge BOX to keep them): "
+              f"{gauges.name[~inside].tolist()}")
+    g = gauges[inside].copy()
     g["row"] = [int(np.abs(lat_grid - y).argmin()) for y in g.lat]
     g["col"] = [int(np.abs(lon_grid - x).argmin()) for x in g.lon]
-    g["dist_deg"] = np.hypot(g.lon - lon_grid[g.col], g.lat - lat_grid[g.row])
+    g["dist_deg"] = np.hypot(g.lon.values - lon_grid[g.col], g.lat.values - lat_grid[g.row])
+    n_before = len(g)
     g = g.sort_values("dist_deg").drop_duplicates(["row", "col"]).sort_values("name")
+    if len(g) < n_before:
+        print(f"STEP 2  {n_before - len(g)} gauge(s) shared a pixel with a closer gauge, dropped")
     return g[["name", "lon", "lat", "row", "col", "dist_deg", "geometry"]]
 
 
 def step2_gauges(barra):
-    """Select gauges and save them plus the matched observations."""
+    """
+    Select gauges (data in the period, inside the box, one per pixel) and
+    save them plus their rain on the BARRA hours.
+    """
+    import geopandas as gpd
+
     gauge_path = out_path("2_gauges", "gauges_one_per_pixel.geojson")
     obs_path = out_path("2_gauges", "observed_rain_utc.csv")
     if need(gauge_path) or need(obs_path):
-        times = pd.DatetimeIndex(barra.time.values)
-        obs = read_observations(times)
-        gauges = select_gauges(obs, barra.lat.values, barra.lon.values)
-        obs = obs[gauges.name.tolist()]
+        points = read_gauge_points()
+        obs = read_observations(points.name.tolist(), pd.DatetimeIndex(barra.time.values))
+        points = points[points.name.isin(obs.columns)]
+        gauges = one_gauge_per_pixel(points, barra.lat.values, barra.lon.values)
+        obs[gauges.name.tolist()].to_csv(obs_path, index_label="time")
         gauges.to_file(gauge_path, driver="GeoJSON")
-        obs.to_csv(obs_path, index_label="time")
-    import geopandas as gpd
     gauges = gpd.read_file(gauge_path)
     obs = pd.read_csv(obs_path, index_col="time", parse_dates=["time"])
-    print(f"STEP 2  done: {len(gauges)} gauges (one per pixel)")
+    print(f"STEP 2  done: {len(gauges)} gauges (one per pixel): {', '.join(gauges.name)}")
     return gauges, obs
 
 
@@ -434,7 +535,7 @@ def eqm_bias_at_gauge(obs_series, sim_values, times):
     -------
     numpy array  bias = EQM-corrected BARRA - BARRA (mm/h), one value per hour.
     """
-    import xsdba
+
 
     obs_da = xr.DataArray(obs_series.values, dims="time", coords={"time": times},
                           name="obs_rain", attrs={"units": "mm"})
@@ -458,7 +559,6 @@ def krige_bias(bias, gauge_lon, gauge_lat, lon_grid, lat_grid):
     -------
     numpy array (lat, lon)  bias field in mm/h.
     """
-    from pykrige.ok import OrdinaryKriging
 
     ok = np.isfinite(bias)
     if ok.sum() == 0:
@@ -625,9 +725,36 @@ def check_totals(barra, precip_eqm, precip_final, gauges, obs):
 # MAIN
 # =============================================================================
 
+def resolve_box():
+    """
+    Set LON_MIN, LAT_MIN, LON_MAX, LAT_MAX for the chosen catchment:
+    1. BOX if given
+    2. else the lat/lon extent of BOX_FROM_FILE (same grid as old forcing)
+    3. else the gauge locations + BOX_MARGIN degrees
+    """
+    global LON_MIN, LAT_MIN, LON_MAX, LAT_MAX
+    if BOX is not None:
+        LON_MIN, LAT_MIN, LON_MAX, LAT_MAX = BOX
+        source = "BOX setting"
+    elif BOX_FROM_FILE and os.path.exists(BOX_FROM_FILE):
+        with xr.open_dataset(BOX_FROM_FILE) as ds:
+            pad = 0.01                    # so edge pixels are not lost to rounding
+            LON_MIN, LON_MAX = float(ds.lon.min()) - pad, float(ds.lon.max()) + pad
+            LAT_MIN, LAT_MAX = float(ds.lat.min()) - pad, float(ds.lat.max()) + pad
+        source = f"extent of {BOX_FROM_FILE}"
+    else:
+        g = read_gauge_points()
+        LON_MIN, LON_MAX = g.lon.min() - BOX_MARGIN, g.lon.max() + BOX_MARGIN
+        LAT_MIN, LAT_MAX = g.lat.min() - BOX_MARGIN, g.lat.max() + BOX_MARGIN
+        source = f"gauges + {BOX_MARGIN} deg"
+    print(f"{CATCHMENT}: box lon {LON_MIN:.3f}..{LON_MAX:.3f}, "
+          f"lat {LAT_MIN:.3f}..{LAT_MAX:.3f} ({source}), months {START}..{END}")
+
+
 def main():
-    """Run STEP 1 to STEP 5 in order."""
+    """Run STEP 1 to STEP 5 in order for the chosen CATCHMENT."""
     os.makedirs(WORK_DIR, exist_ok=True)
+    resolve_box()
     barra_paths = step1_barra()
     barra = load_barra(barra_paths)
     gauges, obs = step2_gauges(barra)
