@@ -18,7 +18,7 @@ from sqlalchemy import insert
 from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.setup_environment import get_database
 from eddie.digitaltwin.tables import create_table
-from eddie.digitaltwin.utils import LogLevel
+from eddie.digitaltwin.utils import LogLevel, setup_logging
 
 from eddie_floodresilience.config import EnvVariable
 from eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
@@ -588,8 +588,6 @@ def run_simulation(
 
 
 if __name__ == '__main__':
-    from eddie.digitaltwin.utils import setup_logging
-
     setup_logging(LogLevel.INFO)
     # # Whirinaki
     # forest_gdf = gpd.read_file(

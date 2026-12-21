@@ -137,7 +137,11 @@ class DrainageChannelBurner:
         return depth.fillna(0)
 
     @staticmethod
-    def _get_xyz_values_at_points(dem: xr.DataArray, gs: gpd.GeoSeries, depth_modifier: pd.Series | None = None) -> gpd.GeoSeries:
+    def _get_xyz_values_at_points(
+        dem: xr.DataArray,
+        gs: gpd.GeoSeries,
+        depth_modifier: pd.Series | None = None
+    ) -> gpd.GeoSeries:
         """Sample DEM elevation at a set of 2D points.
 
         Parameters

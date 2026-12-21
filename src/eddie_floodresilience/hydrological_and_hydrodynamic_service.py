@@ -151,9 +151,9 @@ class PredefinedScenario(Process, ABC):
                     ),
                     LiteralInput(
                         "channel_ends_depth",
-                                 "Channel Incision Amount (m)",
-                                 "string",
-                                 allowed_values=["1", "2", "3"]
+                        "Channel Incision Amount (m)",
+                        "string",
+                        allowed_values=["1", "2", "3"]
                     )
                 ]
         # Create area WPS outputs
