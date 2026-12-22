@@ -147,6 +147,10 @@ services:
     # Communicates between backend and workers to assign tasks and store state
     image: redis:7
     container_name: message_broker_digital_twin
+    command: ["redis-server", "--requirepass", "${MESSAGE_BROKER_PASSWORD:?set MESSAGE_BROKER_PASSWORD in .env}"]
+    environment:
+      # redis-cli reads REDISCLI_AUTH; without it the healthcheck's ping answers NOAUTH
+      REDISCLI_AUTH: ${MESSAGE_BROKER_PASSWORD}
     ports:
       - "6379:6379"
     healthcheck:
