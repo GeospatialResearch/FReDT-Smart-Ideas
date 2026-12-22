@@ -151,6 +151,7 @@ class EngineeringSolution:
         # Apply engineering solution to the DEM
         for _idx, vector_feature in self.vectors.iterrows():
             if vector_feature['type'] == 'drainage':
+                # Create a single geo-referenced GeoDataFrame row because GeoSeries is only for geom col, not row based.
                 single_feature_gdf = gpd.GeoDataFrame(vector_feature.to_frame().T, crs=self.vectors.crs)
                 modified_dem = self.generate_dem_with_full_drainage(
                     modified_dem,
