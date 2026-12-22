@@ -133,6 +133,8 @@ services:
       - LINZ_BASEMAPS_API_KEY=$LINZ_BASEMAPS_API_KEY
       - BACKEND_HOST=$BACKEND_HOST
       - BACKEND_PORT=$BACKEND_PORT
+      - GEOSERVER_HOST=$GEOSERVER_HOST
+      - GEOSERVER_PORT=$GEOSERVER_PORT
       # Optional public origin behind an ingress, e.g. https://twin.example.org, read from the shell or .env.
       # Empty when unset, which uses BACKEND_HOST:BACKEND_PORT. The ":-" stops compose warning that it is unset.
       - EDDIE_PUBLIC_URL=${EDDIE_PUBLIC_URL:-}
@@ -145,6 +147,10 @@ services:
     # Communicates between backend and workers to assign tasks and store state
     image: redis:7
     container_name: message_broker_digital_twin
+    command: ["redis-server", "--requirepass", "${MESSAGE_BROKER_PASSWORD:?set MESSAGE_BROKER_PASSWORD in .env}"]
+    environment:
+      # redis-cli reads REDISCLI_AUTH; without it the healthcheck's ping answers NOAUTH
+      REDISCLI_AUTH: ${MESSAGE_BROKER_PASSWORD}
     ports:
       - "6379:6379"
     healthcheck:

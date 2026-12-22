@@ -18,12 +18,14 @@ from sqlalchemy import insert
 from eddie.digitaltwin import retrieve_from_instructions
 from eddie.digitaltwin.setup_environment import get_database
 from eddie.digitaltwin.tables import create_table
+from eddie.digitaltwin.utils import LogLevel, setup_logging
 
 from eddie_floodresilience.config import EnvVariable
 from eddie_floodresilience.flood_model.bgflood.bgflood_simulations_generator import BGFloodModelSimulationsGenerator
 from eddie_floodresilience.flood_model.flood_model_parameters_generator import FloodType
 from eddie_floodresilience.flood_model.lisflood.lisflood_simulations_generator import \
     LisFloodModelSimulationsGenerator
+
 from eddie_floodresilience.hydrological.wflow_serve_data_generator import WflowServeDataGenerator
 from eddie_floodresilience.hydrological.wflow_simulations_generator import WflowSimulationsGenerator
 from eddie_floodresilience.package_files import package_path
@@ -292,8 +294,7 @@ class HydrologicalAndHydrodynamicPipeline:
         # Set up log message
         log.info("Starting total solutions")
 
-        if self.polygons is not None and self.vectors is not None:
-
+        if self.polygons is not None:
             # Nature based solution
             nature_based_solution = NatureBasedSolution(
                 self.hydromt_path,
@@ -303,27 +304,7 @@ class HydrologicalAndHydrodynamicPipeline:
             )
             nature_based_solution.apply_nature_based_solution()
 
-            # Engineering solution
-            engineering_solution = EngineeringSolution(
-                self.flood_model,
-                scenario_and_id_folder,
-                self.vectors
-            )
-            engineering_solution.apply_engineering_solution()
-
-        elif self.polygons is not None:
-
-            # Nature based solution
-            nature_based_solution = NatureBasedSolution(
-                self.hydromt_path,
-                scenario_and_id_folder,
-                self.landcover,
-                self.polygons
-            )
-            nature_based_solution.apply_nature_based_solution()
-
-        elif self.vectors is not None:
-
+        if self.vectors is not None:
             # Engineering solution
             engineering_solution = EngineeringSolution(
                 self.flood_model,
@@ -481,38 +462,19 @@ class HydrologicalAndHydrodynamicPipeline:
         # Set scenario
         scenario_and_id_folder = self.scenario_folder_generator()
 
-        # The if function here will be modified later
-        # Apply land cover solution
-        # (this would be for both landcover and elevation solutions)
-        if self.polygons is not None:
-            # Apply solutions
-            self.total_solutions(scenario_and_id_folder)
-
-            # Generate wflow data
-            self.wflow_data_pipeline(scenario_and_id_folder)
-
-            # Generate flood data
-            flood_model_output_id = self.flood_data_pipeline(scenario_and_id_folder)
-
-        # Apply elevation solution
-        elif self.vectors is not None:
-            # Apply solutions
-            self.total_solutions(scenario_and_id_folder)
-
-            # Generate flood data
-            flood_model_output_id = self.flood_data_pipeline(scenario_and_id_folder)
-
-        # Original scenario
-        else:
-            # Generate terrain data for wflow and flood models
+        is_baseline = self.polygons is None and self.vectors is None
+        if is_baseline:
+            # Run baseline scenario
             self.terrain_data_pipeline()
-
-            # Generate wflow data
             self.wflow_data_pipeline(scenario_and_id_folder)
+        else:
+            # Run modified scenario
+            self.total_solutions(scenario_and_id_folder)
+            # vectors-only scenarios (local-scale elevation) skip the wflow stage
+            if self.polygons is not None:
+                self.wflow_data_pipeline(scenario_and_id_folder)
 
-            # Generate flood data
-            flood_model_output_id = self.flood_data_pipeline(scenario_and_id_folder)
-
+        flood_model_output_id = self.flood_data_pipeline(scenario_and_id_folder)
         self.serve_wflow_data(scenario_and_id_folder, flood_model_output_id)
         return flood_model_output_id
 
@@ -562,10 +524,10 @@ SITES: dict[str, dict[str, Any]] = {
 
 # Set up simulation run function
 def run_simulation(
-        river_name: str,
-        flood_type: FloodType = FloodType.FLUVIAL,
-        nature_scenario_gdf: gpd.GeoDataFrame | None = None,
-        engineer_scenario_gdf: gpd.GeoDataFrame | None = None
+    river_name: str,
+    flood_type: FloodType = FloodType.FLUVIAL,
+    nature_scenario_gdf: gpd.GeoDataFrame | None = None,
+    engineer_scenario_gdf: gpd.GeoDataFrame | None = None
 ) -> int:
     """
     Run a hydrological and hydrodynamic simulation for one site in SITES.
@@ -626,7 +588,8 @@ def run_simulation(
 
 
 if __name__ == '__main__':
-    # Whirinaki
+    setup_logging(LogLevel.INFO)
+    # # Whirinaki
     # forest_gdf = gpd.read_file(
     #     r"H:\forLuke\automation_example\polygons_vectors\whirinaki_vers_002\polygons\polygons.shp"
     # )

@@ -35,6 +35,7 @@ _WPS_PROCESSES = (
     ("Whirinaki 1999 Baseline", "whirinaki1999baseline"),
     ("Whirinaki 1999 Land Cover Change", "whirinaki1999"),
     ("Whirinaki 1999 Land Cover Change - Existing Layer", "whirinaki1999ExistingLayer"),
+    ("Whirinaki 1999 Drainage", "whirinaki1999Drainage"),
     ("Mataura 2020 Baseline", "mataura2020baseline"),
     ("Mataura 2020 Land Cover Change", "mataura2020"),
     ("Mataura 2020 Land Cover Change - Existing Layer", "mataura2020ExistingLayer"),
