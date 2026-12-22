@@ -29,6 +29,7 @@ processes = [
     hh_service.Whirinaki1999BaselineProcessService(),
     hh_service.Whirinaki1999ScenarioProcessService(),
     hh_service.Whirinaki1999LayerScenarioProcessService(),
+    hh_service.Whirinaki1999DrainageScenarioProcessService(),
     hh_service.Mataura2020BaselineProcessService(),
     hh_service.Mataura2020ScenarioProcessService(),
     hh_service.Mataura2020LayerScenarioProcessService()

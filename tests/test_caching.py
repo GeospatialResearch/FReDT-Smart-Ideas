@@ -30,7 +30,7 @@ from eddie_floodresilience import processes, tasks
 
 # The identifier of a process once EDDIE core has namespaced it with the plugin's entry point name.
 PROCESS_ID = "floodresilience.mataura2020baseline"
-CACHE_PARAMETERS = {"location_geojson": None}
+CACHE_PARAMETERS = {"location_geojson": None, "channel_geojson": None}
 
 
 class ProcessesTest(unittest.TestCase):
@@ -38,7 +38,7 @@ class ProcessesTest(unittest.TestCase):
 
     def test_contributes_all_scenario_processes_with_unique_identifiers(self):
         identifiers = [process.identifier for process in processes.processes]
-        self.assertEqual(6, len(identifiers))
+        self.assertEqual(7, len(identifiers))
         self.assertEqual(len(identifiers), len(set(identifiers)))
 
     def test_identifiers_are_not_namespaced_by_the_plugin(self):
@@ -76,7 +76,7 @@ class HandlerCachingTest(unittest.TestCase):
         self.handler(self.request, self.response)
 
         self.check_cache.delay.assert_called_once_with(PROCESS_ID, CACHE_PARAMETERS)
-        self.task.delay.assert_called_once_with(None)
+        self.task.delay.assert_called_once_with(None, None)
         self.cache_results.delay.assert_called_once_with(7, PROCESS_ID, CACHE_PARAMETERS)
 
     def test_cache_hit_reuses_the_model_without_running_or_caching_again(self):

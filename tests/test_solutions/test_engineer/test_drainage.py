@@ -26,7 +26,7 @@ import rioxarray  # noqa: F401 (registers the .rio accessor)
 import shapely
 import xarray as xr
 
-from drainage_channel import DrainageChannel
+from eddie_floodresilience.solutions.engineer.drainage import DrainageChannelBurner
 
 CRS = "EPSG:2193"
 
@@ -81,26 +81,26 @@ def ramp_dem() -> xr.DataArray:
 class TestInterpolateLineZ:
     def test_straight_line_midpoint(self):
         line = shapely.LineString([(0, 0), (1, 0), (2, 0)])
-        line_3d = DrainageChannel._interpolate_line_z(line, start_z=0.0, end_z=10.0)
+        line_3d = DrainageChannelBurner._interpolate_line_z(line, start_z=0.0, end_z=10.0)
         z = np.asarray(line_3d.coords)[:, 2]
         np.testing.assert_allclose(z, [0.0, 5.0, 10.0])
 
     def test_uneven_spacing_is_distance_weighted(self):
         # Vertex at x=1 is 1/4 of the way along a line of total length 4.
         line = shapely.LineString([(0, 0), (1, 0), (4, 0)])
-        line_3d = DrainageChannel._interpolate_line_z(line, start_z=0.0, end_z=8.0)
+        line_3d = DrainageChannelBurner._interpolate_line_z(line, start_z=0.0, end_z=8.0)
         z = np.asarray(line_3d.coords)[:, 2]
         np.testing.assert_allclose(z, [0.0, 2.0, 8.0])
 
     def test_equal_start_end_elevation(self):
         line = shapely.LineString([(0, 0), (3, 4)])
-        line_3d = DrainageChannel._interpolate_line_z(line, start_z=5.0, end_z=5.0)
+        line_3d = DrainageChannelBurner._interpolate_line_z(line, start_z=5.0, end_z=5.0)
         z = np.asarray(line_3d.coords)[:, 2]
         np.testing.assert_allclose(z, [5.0, 5.0])
 
     def test_zero_length_line_does_not_raise(self):
         line = shapely.LineString([(1, 1), (1, 1)])
-        line_3d = DrainageChannel._interpolate_line_z(line, start_z=2.0, end_z=9.0)
+        line_3d = DrainageChannelBurner._interpolate_line_z(line, start_z=2.0, end_z=9.0)
         z = np.asarray(line_3d.coords)[:, 2]
         np.testing.assert_allclose(z, [2.0, 2.0])
 
@@ -110,7 +110,7 @@ class TestGetXyzValuesAtPoints:
         points = gpd.GeoSeries(
             [shapely.Point(0.5, -0.5), shapely.Point(4.5, -0.5)], crs=CRS
         )
-        xyz = DrainageChannel._get_xyz_values_at_points(ramp_dem, points)
+        xyz = DrainageChannelBurner._get_xyz_values_at_points(ramp_dem, points)
         np.testing.assert_allclose(xyz.z.to_numpy(), [0.0, 4.0])
 
     def test_preserves_index(self, flat_dem):
@@ -119,7 +119,7 @@ class TestGetXyzValuesAtPoints:
             index=[10, 20],
             crs=CRS,
         )
-        xyz = DrainageChannel._get_xyz_values_at_points(flat_dem, points)
+        xyz = DrainageChannelBurner._get_xyz_values_at_points(flat_dem, points)
         assert list(xyz.index) == [10, 20]
 
 
@@ -127,8 +127,8 @@ class TestGetChannelLinesAs3D:
     def test_end_points_match_dem_elevation(self, ramp_dem):
         # Horizontal line from the low (x=0) to the high (x=4) side.
         line = shapely.LineString([(0.5, -2.5), (4.5, -2.5)])
-        channel_lines = gpd.GeoDataFrame(geometry=[line], crs=CRS)
-        channel = DrainageChannel(ramp_dem, channel_lines)
+        channel_lines = gpd.GeoDataFrame({"channel_ends_depth": [0.0]}, geometry=[line], crs=CRS)
+        channel = DrainageChannelBurner(ramp_dem, channel_lines)
 
         lines_3d = channel._get_channel_lines_as_3d()
         coords = np.asarray(lines_3d.iloc[0].coords)
@@ -136,10 +136,24 @@ class TestGetChannelLinesAs3D:
         assert coords[0, 2] == pytest.approx(0.0)
         assert coords[-1, 2] == pytest.approx(4.0)
 
+    def test_channel_ends_depth_lowers_end_elevations(self, ramp_dem):
+        # Same line as above, but with a 1.5 m depth applied at the ends.
+        line = shapely.LineString([(0.5, -2.5), (4.5, -2.5)])
+        channel_lines = gpd.GeoDataFrame(
+            {"channel_ends_depth": [1.5]}, geometry=[line], crs=CRS
+        )
+        channel = DrainageChannelBurner(ramp_dem, channel_lines)
+
+        lines_3d = channel._get_channel_lines_as_3d()
+        coords = np.asarray(lines_3d.iloc[0].coords)
+
+        assert coords[0, 2] == pytest.approx(0.0 - 1.5)
+        assert coords[-1, 2] == pytest.approx(4.0 - 1.5)
+
     def test_reprojects_to_dem_crs(self, flat_dem):
         line = shapely.LineString([(0.5, -0.5), (3.5, -3.5)])
-        channel_lines = gpd.GeoDataFrame(geometry=[line], crs=CRS).to_crs("EPSG:4326")
-        channel = DrainageChannel(flat_dem, channel_lines)
+        channel_lines = gpd.GeoDataFrame({"channel_ends_depth": [0.0]}, geometry=[line], crs=CRS).to_crs("EPSG:4326")
+        channel = DrainageChannelBurner(flat_dem, channel_lines)
 
         lines_3d = channel._get_channel_lines_as_3d()
         assert lines_3d.crs == flat_dem.rio.crs
@@ -149,7 +163,7 @@ class TestGetChannelFeatureDemDepth:
     def test_channel_below_dem_produces_positive_depth(self, flat_dem):
         # DEM is flat at 10, channel bed is at 2: expect 8 removed along it.
         line_3d = shapely.LineString([(0.5, -2.5, 2.0), (4.5, -2.5, 2.0)])
-        channel = DrainageChannel(flat_dem, gpd.GeoDataFrame(geometry=[]))
+        channel = DrainageChannelBurner(flat_dem, gpd.GeoDataFrame(geometry=[]))
 
         depth = channel._get_channel_feature_dem_depth(line_3d)
 
@@ -159,7 +173,7 @@ class TestGetChannelFeatureDemDepth:
     def test_channel_above_dem_produces_no_depth(self, flat_dem):
         # Channel bed higher than the DEM should never raise the surface.
         line_3d = shapely.LineString([(0.5, -2.5, 20.0), (4.5, -2.5, 20.0)])
-        channel = DrainageChannel(flat_dem, gpd.GeoDataFrame(geometry=[]))
+        channel = DrainageChannelBurner(flat_dem, gpd.GeoDataFrame(geometry=[]))
 
         depth = channel._get_channel_feature_dem_depth(line_3d)
 
@@ -167,7 +181,7 @@ class TestGetChannelFeatureDemDepth:
 
     def test_cells_away_from_channel_are_untouched(self, flat_dem):
         line_3d = shapely.LineString([(0.5, -2.5, 2.0), (4.5, -2.5, 2.0)])
-        channel = DrainageChannel(flat_dem, gpd.GeoDataFrame(geometry=[]))
+        channel = DrainageChannelBurner(flat_dem, gpd.GeoDataFrame(geometry=[]))
 
         depth = channel._get_channel_feature_dem_depth(line_3d)
 
@@ -178,8 +192,8 @@ class TestGetChannelFeatureDemDepth:
 class TestBurnChannelsIntoDem:
     def test_single_channel_lowers_dem_to_bed_elevation(self, flat_dem):
         line = shapely.LineString([(0.5, -2.5), (4.5, -2.5)])
-        channel_lines = gpd.GeoDataFrame(geometry=[line], crs=CRS)
-        channel = DrainageChannel(flat_dem, channel_lines)
+        channel_lines = gpd.GeoDataFrame({"channel_ends_depth": [0.0]}, geometry=[line], crs=CRS)
+        channel = DrainageChannelBurner(flat_dem, channel_lines)
 
         # Force a known, lower bed elevation by sampling a DEM where the
         # start/end points already sit at the desired bed height.
@@ -196,8 +210,8 @@ class TestBurnChannelsIntoDem:
         # Vertical line at constant low x, so its sampled start/end
         # elevation (0) is lower than cells further along the ramp.
         line = shapely.LineString([(0.5, -0.5), (0.5, -4.5)])
-        channel_lines = gpd.GeoDataFrame(geometry=[line], crs=CRS)
-        channel = DrainageChannel(ramp_dem, channel_lines)
+        channel_lines = gpd.GeoDataFrame({"channel_ends_depth": [0.0]}, geometry=[line], crs=CRS)
+        channel = DrainageChannelBurner(ramp_dem, channel_lines)
 
         burned = channel.burn_channels_into_dem()
 
@@ -207,7 +221,7 @@ class TestBurnChannelsIntoDem:
     def test_overlapping_channels_take_deepest_incision(self, flat_dem):
         shallow = shapely.LineString([(0.5, -2.5, 8.0), (4.5, -2.5, 8.0)])
         deep = shapely.LineString([(0.5, -2.5, 3.0), (4.5, -2.5, 3.0)])
-        channel = DrainageChannel(flat_dem, gpd.GeoDataFrame(geometry=[]))
+        channel = DrainageChannelBurner(flat_dem, gpd.GeoDataFrame(geometry=[]))
 
         depth = xr.apply_ufunc(
             np.fmax,
