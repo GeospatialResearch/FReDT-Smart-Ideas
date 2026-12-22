@@ -232,6 +232,8 @@ def create_hydrological_and_hydrodynamic_model_whirinaki_1999(location_geojson: 
     ----------
     location_geojson: dict | None
         A GeoJSON dict with polygons dictating where to change landcover.
+    channel_geojson: dict | None
+        A GeoJSON dict with linestrings dictating where to change elevation.
 
     Returns
     -------

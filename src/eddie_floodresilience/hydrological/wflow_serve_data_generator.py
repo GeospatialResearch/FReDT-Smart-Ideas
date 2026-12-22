@@ -93,6 +93,8 @@ class WflowServeDataGenerator:
         ------
         KeyError
             If the CRS of the catchment file is not defined.
+        FileNotFoundError
+            If the catchment file does not exist within the current scenario, or the corresponding baseline scenario.
         """
         if not EnvVariable.IS_GEOSERVER_ACTIVE:
             return
